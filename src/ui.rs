@@ -58,8 +58,16 @@ pub fn run(screen: Screen, url: Option<String>) -> eframe::Result<()> {
         viewport = viewport.with_position(pos);
     }
 
+    // DX12 only: the default also probes OpenGL/Vulkan, and AMD's OpenGL driver
+    // (atio6axx.dll) access-violates at startup on some machines, which killed
+    // the process before any window appeared.
+    let mut wgpu_options = eframe::egui_wgpu::WgpuConfiguration::default();
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut wgpu_options.wgpu_setup {
+        setup.instance_descriptor.backends = eframe::wgpu::Backends::DX12;
+    }
     let options = eframe::NativeOptions {
         viewport,
+        wgpu_options,
         ..Default::default()
     };
 
