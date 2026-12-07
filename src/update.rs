@@ -1,4 +1,4 @@
-//! Self-update via GitHub Releases, using Velopack.
+//! Self-update via Velopack from the download mirror on R2 (dl.highbough.org).
 //!
 //! Two halves: `install_hooks()` wires Velopack's own install/uninstall/
 //! update lifecycle to our Windows registration (`crate::install`), and
@@ -8,10 +8,12 @@
 //! app id or install root for `UpdateManager` to find, and `check()` simply
 //! reports that as an error rather than panicking.
 
-use velopack::sources::GithubSource;
+use velopack::sources::HttpSource;
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, VelopackApp};
 
-const REPO_URL: &str = "https://github.com/fredle/browser-picker";
+/// The update feed: the release workflow copies each release here (R2, no
+/// egress charge). Apps older than this still read GitHub Releases.
+const FEED_URL: &str = "https://dl.highbough.org/browser-picker/updates";
 
 /// Wires Velopack's install/uninstall/update lifecycle to our own Windows
 /// registration, and prompts to set the default browser on first run. Must
@@ -47,7 +49,7 @@ pub fn current_version() -> String {
 }
 
 fn manager() -> Result<UpdateManager, String> {
-    let source = GithubSource::new(REPO_URL, None, false);
+    let source = HttpSource::new(FEED_URL);
     UpdateManager::new(source, None, None).map_err(|e| e.to_string())
 }
 
