@@ -57,6 +57,7 @@ pub fn browser_label(browser: &str) -> &'static str {
     match browser {
         "chrome" => "Chrome",
         "edge" => "Edge",
+        "custom" => "Custom",
         _ => "",
     }
 }

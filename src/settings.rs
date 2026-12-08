@@ -11,12 +11,28 @@ pub struct Settings {
     /// a click against the original link.
     #[serde(default)]
     pub unwrap_wrapped_links: bool,
+    /// User-defined browser entries (Advanced screen): any executable with
+    /// its own command-line flags, e.g. Chrome with remote debugging on a
+    /// separate user-data dir. Shown in the picker after the discovered ones.
+    #[serde(default)]
+    pub custom_browsers: Vec<CustomBrowser>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct CustomBrowser {
+    /// Shown on the picker card; also what rules point at, so keep it unique.
+    pub name: String,
+    pub exe: String,
+    /// Passed to the exe verbatim (Windows quoting rules), before the URL.
+    #[serde(default)]
+    pub args: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             unwrap_wrapped_links: false,
+            custom_browsers: Vec::new(),
         }
     }
 }

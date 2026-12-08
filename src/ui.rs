@@ -22,6 +22,9 @@ const PAD: f32 = 16.0;
 pub enum Screen {
     Picker,
     Rules,
+    /// Custom browser entries. Reached only from a small footer button on
+    /// the rules screen, so everyday users never meet it.
+    Advanced,
 }
 
 enum Action {
@@ -41,7 +44,7 @@ fn picker_size(n: usize) -> (f32, f32) {
 fn window_size(screen: Screen, n: usize) -> (f32, f32) {
     match screen {
         Screen::Picker => picker_size(n),
-        Screen::Rules => (RULES_W, RULES_H),
+        Screen::Rules | Screen::Advanced => (RULES_W, RULES_H),
     }
 }
 
@@ -114,6 +117,11 @@ pub struct App {
     update_apply_rx: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     update_apply_error: Option<String>,
     version: String,
+
+    adv_name: String,
+    adv_exe: String,
+    adv_args: String,
+    adv_error: Option<String>,
 }
 
 impl App {
@@ -173,6 +181,10 @@ impl App {
             update_apply_rx: None,
             update_apply_error: None,
             version: crate::update::current_version(),
+            adv_name: String::new(),
+            adv_exe: String::new(),
+            adv_args: String::new(),
+            adv_error: None,
         };
         if app.screen == Screen::Rules {
             app.start_update_check();
@@ -204,7 +216,7 @@ impl App {
                     self.update_check_rx = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(Duration::from_millis(300));
+                    ctx.request_repaint_after(Duration::from_millis(600));
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.update_check_rx = None;
@@ -220,7 +232,7 @@ impl App {
                     self.update_apply_rx = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(Duration::from_millis(300));
+                    ctx.request_repaint_after(Duration::from_millis(600));
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.update_applying = false;
@@ -296,13 +308,13 @@ impl App {
     /// Re-read the association from the registry now and then, so the banner
     /// updates by itself once the user comes back from Windows Settings.
     fn refresh_status(&mut self, ctx: &egui::Context) {
-        if self.status_checked.elapsed() > Duration::from_millis(600) {
+        if self.status_checked.elapsed() > Duration::from_millis(300) {
             self.status = db::status();
             self.default_name = db::current_default_name();
             self.status_checked = Instant::now();
         }
         if !self.status.is_ok() {
-            ctx.request_repaint_after(Duration::from_millis(600));
+            ctx.request_repaint_after(Duration::from_millis(300));
         }
     }
 
@@ -357,6 +369,10 @@ impl App {
             .find(|p| rules::profile_matches(p, Some(rule)))
         {
             Some(p) => p.label(),
+            None if rule.browser == crate::profiles::CUSTOM => format!(
+                "{} (not found)",
+                rule.dir.as_deref().unwrap_or("Custom browser")
+            ),
             None => format!("{} (not installed)", theme::browser_label(&rule.browser)),
         }
     }
@@ -808,10 +824,11 @@ impl App {
 
             ui.add_space(8.0);
             if self.status == db::Status::NotRegistered {
-                ui.label(
-                    egui::RichText::new("1.  Register Browser Picker with Windows.\n2.  Open Default apps and pick it for HTTP and HTTPS.")
-                        .color(theme::FG_DIM)
-                        .font(self.font(10.5, false)),
+                self.step(ui, 1, &[("Click ", false), ("Register now", true), (" below.", false)]);
+                self.step(
+                    ui,
+                    2,
+                    &[("Then follow the steps that appear here to make it your default.", false)],
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -823,26 +840,73 @@ impl App {
                 });
             } else {
                 ui.label(
-                    egui::RichText::new(
-                        "Windows only allows this by hand:\n\
-                         1.  Open Default apps below.\n\
-                         2.  Find Browser Picker in the list.\n\
-                         3.  Set it for HTTP and HTTPS.",
-                    )
-                    .color(theme::FG_DIM)
-                    .font(self.font(10.5, false)),
+                    egui::RichText::new("Windows asks you to confirm this yourself. It takes one click:")
+                        .color(theme::FG_DIM)
+                        .font(self.font(10.5, false)),
+                );
+                ui.add_space(4.0);
+                self.step(
+                    ui,
+                    1,
+                    &[("Click ", false), ("Open Windows settings", true), (" below.", false)],
+                );
+                self.step(
+                    ui,
+                    2,
+                    &[
+                        ("At the very top of that page, next to ", false),
+                        ("\u{201c}Make Browser Picker your default browser\u{201d}", true),
+                        (", click ", false),
+                        ("Set default", true),
+                        (".", false),
+                    ],
+                );
+                self.step(
+                    ui,
+                    3,
+                    &[("Come back here. This box turns green straight away.", false)],
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Open Windows Default apps").clicked() {
+                    let open = egui::Button::new(
+                        egui::RichText::new("Open Windows settings")
+                            .color(egui::Color32::WHITE)
+                            .font(self.font(11.0, true)),
+                    )
+                    .fill(theme::ACCENT);
+                    if ui.add(open).clicked() {
                         db::open_default_apps_settings();
                     }
-                    ui.label(
-                        egui::RichText::new("this page updates itself once you're done")
-                            .color(theme::FG_DIM)
-                            .font(self.font(9.5, false)),
-                    );
                 });
+                ui.add_space(6.0);
+                ui.label(
+                    egui::RichText::new(
+                        "No Set default button (older Windows)? Scroll down to HTTP and HTTPS \
+                         and choose Browser Picker for each.",
+                    )
+                    .color(theme::FG_DIM)
+                    .font(self.font(9.5, false)),
+                );
+            }
+        });
+    }
+
+    /// One numbered setup step; `parts` are (text, emphasised) runs so the
+    /// words to look for on the Windows page stand out.
+    fn step(&self, ui: &mut egui::Ui, n: usize, parts: &[(&str, bool)]) {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.label(
+                egui::RichText::new(format!("{n}.  "))
+                    .color(theme::FG_DIM)
+                    .font(self.font(10.5, true)),
+            );
+            for (text, bold) in parts {
+                ui.label(
+                    egui::RichText::new(*text)
+                        .color(if *bold { theme::FG } else { theme::FG_DIM })
+                        .font(self.font(10.5, *bold)),
+                );
             }
         });
     }
@@ -1173,6 +1237,223 @@ impl App {
                 if ui.button("Close").clicked() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
+                if ui
+                    .add(egui::Button::new(
+                        egui::RichText::new("Advanced\u{2026}")
+                            .color(theme::FG_DIM)
+                            .font(self.font(10.0, false)),
+                    ).frame(false))
+                    .on_hover_text("Custom browsers with their own command-line flags")
+                    .clicked()
+                {
+                    self.adv_error = None;
+                    self.go_to(Screen::Advanced);
+                }
+            });
+        });
+    }
+
+    // ── Advanced: custom browsers ─────────────────────────────────────────
+
+    /// Re-read profiles after the custom list changes, so the picker and the
+    /// rule form see the new entries straight away.
+    fn reload_profiles(&mut self) {
+        self.profiles = crate::profiles::discover();
+        self.textures = vec![None; self.profiles.len()];
+        self.textures_loaded = false;
+        self.form_profile = 0;
+    }
+
+    fn advanced_screen(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(12.0);
+        ui.label(
+            egui::RichText::new("Custom browsers")
+                .color(theme::FG)
+                .font(self.font(15.0, true)),
+        );
+        ui.add_space(2.0);
+        ui.label(
+            egui::RichText::new(
+                "Add any browser program with its own flags. It appears in the picker \
+                 and in rules like a normal profile. The link is added after the flags.",
+            )
+            .color(theme::FG_DIM)
+            .font(self.font(10.5, false)),
+        );
+        ui.add_space(10.0);
+
+        let mut remove: Option<usize> = None;
+        egui::ScrollArea::vertical()
+            .max_height(170.0)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                if self.settings.custom_browsers.is_empty() {
+                    ui.label(
+                        egui::RichText::new("None yet.")
+                            .color(theme::FG_DIM)
+                            .font(self.font(11.0, false)),
+                    );
+                }
+                for (i, c) in self.settings.custom_browsers.iter().enumerate() {
+                    let found = std::path::Path::new(c.exe.trim()).is_file();
+                    let frame = egui::Frame {
+                        fill: theme::BG_CARD,
+                        inner_margin: egui::Margin::symmetric(10, 8),
+                        corner_radius: egui::CornerRadius::same(theme::RADIUS_SMALL),
+                        stroke: egui::Stroke::new(1.0, theme::BORDER),
+                        ..Default::default()
+                    };
+                    frame.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    egui::RichText::new(&c.name)
+                                        .color(theme::FG)
+                                        .font(self.font(11.0, true)),
+                                );
+                                let line = format!("{}  {}", c.exe, c.args);
+                                ui.label(
+                                    egui::RichText::new(line.trim())
+                                        .color(if found { theme::FG_DIM } else { theme::BAD })
+                                        .font(self.font(9.5, false)),
+                                )
+                                .on_hover_text(if found {
+                                    "Command line, before the link"
+                                } else {
+                                    "Program not found: this entry is hidden from the picker"
+                                });
+                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .button(
+                                            egui::RichText::new("\u{d7}")
+                                                .font(self.font(13.0, true))
+                                                .color(theme::FG_DIM),
+                                        )
+                                        .clicked()
+                                    {
+                                        remove = Some(i);
+                                    }
+                                },
+                            );
+                        });
+                    });
+                    ui.add_space(3.0);
+                }
+            });
+        if let Some(i) = remove {
+            self.settings.custom_browsers.remove(i);
+            crate::settings::save(&self.settings);
+            self.reload_profiles();
+        }
+
+        ui.add_space(10.0);
+        separator(ui);
+        ui.add_space(10.0);
+
+        ui.label(
+            egui::RichText::new("Add custom browser")
+                .color(theme::FG)
+                .font(self.font(11.5, true)),
+        );
+        ui.add_space(6.0);
+        let f = self.font(11.0, false);
+        let small = self.font(10.0, false);
+        let width = ui.available_width();
+        ui.add(
+            egui::TextEdit::singleline(&mut self.adv_name)
+                .desired_width(width)
+                .hint_text("Name, e.g. Chrome (debug)")
+                .font(f.clone()),
+        );
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut self.adv_exe)
+                    .desired_width(width - 130.0)
+                    .hint_text("Program, e.g. C:\\...\\chrome.exe")
+                    .font(f.clone()),
+            );
+            for (label, exe) in [
+                ("Chrome", crate::profiles::chrome_exe()),
+                ("Edge", crate::profiles::edge_exe()),
+            ] {
+                if let Some(exe) = exe {
+                    if ui
+                        .button(egui::RichText::new(label).font(small.clone()))
+                        .on_hover_text(format!("Use {}", exe.display()))
+                        .clicked()
+                    {
+                        self.adv_exe = exe.display().to_string();
+                    }
+                }
+            }
+        });
+        ui.add_space(6.0);
+        ui.add(
+            egui::TextEdit::singleline(&mut self.adv_args)
+                .desired_width(width)
+                .hint_text(r#"Flags, e.g. --remote-debugging-port=9222 --user-data-dir="C:\chrome-debug""#)
+                .font(f.clone()),
+        );
+        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new(
+                "Chrome and Edge ignore --remote-debugging-port on your normal profile: \
+                 give a separate --user-data-dir.",
+            )
+            .color(theme::FG_DIM)
+            .font(self.font(9.5, false)),
+        );
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button("Add").clicked() {
+                let entry = crate::settings::CustomBrowser {
+                    name: self.adv_name.trim().to_string(),
+                    exe: self.adv_exe.trim().trim_matches('"').to_string(),
+                    args: self.adv_args.trim().to_string(),
+                };
+                self.adv_error = if entry.name.is_empty() {
+                    Some("Give it a name.".into())
+                } else if self
+                    .settings
+                    .custom_browsers
+                    .iter()
+                    .any(|c| c.name.eq_ignore_ascii_case(&entry.name))
+                {
+                    Some("That name is already used.".into())
+                } else if !std::path::Path::new(&entry.exe).is_file() {
+                    Some("Program not found: give the full path to the .exe.".into())
+                } else {
+                    None
+                };
+                if self.adv_error.is_none() {
+                    self.settings.custom_browsers.push(entry);
+                    crate::settings::save(&self.settings);
+                    self.reload_profiles();
+                    self.adv_name.clear();
+                    self.adv_exe.clear();
+                    self.adv_args.clear();
+                }
+            }
+            if let Some(err) = &self.adv_error {
+                ui.label(
+                    egui::RichText::new(err)
+                        .color(theme::BAD)
+                        .font(self.font(10.5, false)),
+                );
+            }
+        });
+
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Back").clicked() {
+                    self.go_to(Screen::Rules);
+                }
             });
         });
     }
@@ -1237,7 +1518,7 @@ impl eframe::App for App {
             fill: theme::BG,
             inner_margin: match self.screen {
                 Screen::Picker => egui::Margin::ZERO,
-                Screen::Rules => egui::Margin::symmetric(PAD as i8, 0),
+                Screen::Rules | Screen::Advanced => egui::Margin::symmetric(PAD as i8, 0),
             },
             ..Default::default()
         };
@@ -1248,6 +1529,7 @@ impl eframe::App for App {
             .show(ui_root, |ui| match self.screen {
                 Screen::Picker => action = self.picker(ui),
                 Screen::Rules => self.rules_screen(ui, ctx),
+                Screen::Advanced => self.advanced_screen(ui),
             });
 
         match action {

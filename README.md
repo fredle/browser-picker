@@ -58,7 +58,9 @@ browser_picker.exe --check <URL> > out.txt    which rule matches, and every disc
 ## Default browser detection
 
 The manage screen reports one of four states, read from
-`HKCU\...\Shell\Associations\UrlAssociations\{http,https}\UserChoice` — the key
+`HKCU\...\Shell\Associations\UrlAssociations\{http,https}\UserChoiceLatest\ProgId`
+(Windows 11 2025+; the legacy `UserChoice` key can stay stale for a long time,
+so it is only the fallback on older Windows) — the key
 Windows actually consults on a link click:
 
 - **Default** — holds both http and https.

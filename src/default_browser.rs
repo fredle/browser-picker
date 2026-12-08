@@ -29,17 +29,25 @@ impl Status {
     }
 }
 
-/// The ProgId the user has actually chosen for a scheme. This key is the
-/// authoritative answer - it is what Windows consults on a link click.
+/// The ProgId the user has actually chosen for a scheme.
+///
+/// Windows 11 (2025 builds onward) records the choice in
+/// `UserChoiceLatest\ProgId` and can leave the legacy `UserChoice` key stale
+/// for a long time, so reading only `UserChoice` made the app keep reporting
+/// the old browser after the user had switched. Read the new key first and
+/// fall back to the legacy one on older Windows.
 fn user_choice(scheme: &str) -> Option<String> {
-    let path = format!(
-        r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}\UserChoice"
-    );
-    RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey(path)
-        .ok()?
-        .get_value::<String, _>("ProgId")
-        .ok()
+    let base =
+        format!(r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}");
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let read = |sub: &str| {
+        hkcu.open_subkey(format!(r"{base}\{sub}"))
+            .ok()?
+            .get_value::<String, _>("ProgId")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+    };
+    read(r"UserChoiceLatest\ProgId").or_else(|| read("UserChoice"))
 }
 
 /// Whether our ProgId and RegisteredApplications entry exist. Without these,

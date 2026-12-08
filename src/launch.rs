@@ -8,7 +8,12 @@ const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
 pub fn launch(profile: &Profile, url: &str) {
     let mut cmd = std::process::Command::new(&profile.exe);
-    if profile.private {
+    if profile.browser == crate::profiles::CUSTOM {
+        // Verbatim, so the user's own quoting (paths with spaces) survives.
+        if let Some(args) = profile.args.as_deref().filter(|a| !a.trim().is_empty()) {
+            cmd.raw_arg(args.trim());
+        }
+    } else if profile.private {
         cmd.arg(if profile.browser == "chrome" {
             "--incognito"
         } else {
