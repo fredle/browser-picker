@@ -103,6 +103,7 @@ pub struct App {
     default_name: Option<String>,
 
     resize_to: Option<(f32, f32)>,
+    fit: monitor::FitToScreen,
 
     settings: crate::settings::Settings,
     /// Real destination of a wrapped link (Mimecast, SafeLinks, ...), filled
@@ -175,6 +176,7 @@ impl App {
             status_checked: Instant::now(),
             default_name: db::current_default_name(),
             resize_to: None,
+            fit: monitor::FitToScreen::new(),
             settings,
             resolved_domain: None,
             resolve_rx,
@@ -1492,7 +1494,9 @@ impl eframe::App for App {
         self.poll_resolve(ctx);
         self.poll_update(ctx);
 
+        self.fit.apply(ctx);
         if let Some((w, h)) = self.resize_to.take() {
+            self.fit.recheck();
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
             if let Some(pos) = monitor::centered_pos(w, h) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
