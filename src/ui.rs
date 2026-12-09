@@ -16,6 +16,8 @@ const RULES_H: f32 = 580.0;
 const MAX_VISIBLE: usize = 9;
 const HEADER_H: f32 = 62.0;
 const FOOTER_H: f32 = 34.0;
+/// The app's Microsoft Store ID, for the "Rate it on the Store" line (src/rate.rs).
+const STORE_ID: &str = "XP8C1R1TMPBW1L";
 const PAD: f32 = 16.0;
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -117,6 +119,8 @@ pub struct App {
     update_apply_rx: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     update_apply_error: Option<String>,
     version: String,
+    /// The "Rate it on the Store" line (src/rate.rs).
+    rate: crate::rate::RatePrompt,
 
     adv_name: String,
     adv_exe: String,
@@ -181,6 +185,7 @@ impl App {
             update_apply_rx: None,
             update_apply_error: None,
             version: crate::update::current_version(),
+            rate: Default::default(),
             adv_name: String::new(),
             adv_exe: String::new(),
             adv_args: String::new(),
@@ -325,7 +330,14 @@ impl App {
 
     fn select(&mut self, idx: usize, ctx: &egui::Context) {
         if let (Some(url), Some(profile)) = (self.url.clone(), self.profiles.get(idx)) {
-            launch::launch(profile, &url);
+            // Launch first; the rate bookkeeping never delays the link.
+            if launch::launch(profile, &url) {
+                if self.rate.good_moment(&mut self.settings.rate, &self.version, STORE_ID) {
+                    crate::settings::save(&self.settings);
+                }
+            } else {
+                self.rate.bad_moment();
+            }
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
@@ -1226,7 +1238,19 @@ impl App {
             self.cancel_edit();
         }
 
+        // Setup verified (we are the default browser) is a good moment; a
+        // failed update or custom-browser entry hides the line.
+        if self.update_apply_error.is_some() || self.adv_error.is_some() {
+            self.rate.bad_moment();
+        } else if self.status.is_ok()
+            && self.rate.good_moment(&mut self.settings.rate, &self.version, STORE_ID)
+        {
+            crate::settings::save(&self.settings);
+        }
         ui.add_space(10.0);
+        if self.rate.show(ui, &mut self.settings.rate, STORE_ID, None, false) {
+            crate::settings::save(&self.settings);
+        }
         ui.horizontal(|ui| {
             ui.label(
                 egui::RichText::new(format!("v{}", self.version))

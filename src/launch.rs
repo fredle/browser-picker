@@ -6,7 +6,8 @@ use std::os::windows::process::CommandExt;
 const DETACHED_PROCESS: u32 = 0x0000_0008;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
-pub fn launch(profile: &Profile, url: &str) {
+/// Starts the browser; false when it could not be started.
+pub fn launch(profile: &Profile, url: &str) -> bool {
     let mut cmd = std::process::Command::new(&profile.exe);
     if profile.browser == crate::profiles::CUSTOM {
         // Verbatim, so the user's own quoting (paths with spaces) survives.
@@ -23,7 +24,7 @@ pub fn launch(profile: &Profile, url: &str) {
         cmd.arg(format!("--profile-directory={dir}"));
     }
     cmd.arg(url);
-    let _ = cmd
-        .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
-        .spawn();
+    cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
+        .spawn()
+        .is_ok()
 }

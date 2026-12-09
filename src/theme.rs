@@ -61,3 +61,26 @@ pub fn browser_label(browser: &str) -> &'static str {
         _ => "",
     }
 }
+
+/// Colours `rate.rs` asks for.
+pub struct Palette {
+    pub muted: Color32,
+}
+
+pub fn palette(_ctx: &eframe::egui::Context) -> Palette {
+    Palette { muted: FG_DIM }
+}
+
+/// Small text size for quiet lines.
+pub fn small() -> eframe::egui::FontId {
+    eframe::egui::FontId::proportional(10.0)
+}
+
+/// A frameless accent-coloured text link.
+pub fn link(ui: &mut eframe::egui::Ui, text: &str, font: eframe::egui::FontId) -> eframe::egui::Response {
+    ui.add(
+        eframe::egui::Button::new(eframe::egui::RichText::new(text).font(font).color(ACCENT))
+            .frame(false),
+    )
+    .on_hover_cursor(eframe::egui::CursorIcon::PointingHand)
+}

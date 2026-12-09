@@ -21,6 +21,7 @@ mod install;
 mod launch;
 mod monitor;
 mod profiles;
+mod rate;
 mod rules;
 mod settings;
 mod theme;

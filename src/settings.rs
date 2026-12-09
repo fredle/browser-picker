@@ -16,6 +16,9 @@ pub struct Settings {
     /// separate user-data dir. Shown in the picker after the discovered ones.
     #[serde(default)]
     pub custom_browsers: Vec<CustomBrowser>,
+    /// "Rate it on the Store" bookkeeping (src/rate.rs). Local only.
+    #[serde(default)]
+    pub rate: crate::rate::RateState,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -33,6 +36,7 @@ impl Default for Settings {
         Self {
             unwrap_wrapped_links: false,
             custom_browsers: Vec::new(),
+            rate: Default::default(),
         }
     }
 }
