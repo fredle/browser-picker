@@ -122,6 +122,8 @@ pub struct App {
     version: String,
     /// The "Rate it on the Store" line (src/rate.rs).
     rate: crate::rate::RatePrompt,
+    /// "What would make this better?" (src/feedback.rs).
+    feedback: crate::feedback::Feedback,
 
     adv_name: String,
     adv_exe: String,
@@ -188,6 +190,11 @@ impl App {
             update_apply_error: None,
             version: crate::update::current_version(),
             rate: Default::default(),
+            feedback: {
+                let mut f = crate::feedback::Feedback::default();
+                f.set_texts(crate::feedback_i18n::Lang::system().feedback_texts());
+                f
+            },
             adv_name: String::new(),
             adv_exe: String::new(),
             adv_args: String::new(),
@@ -1263,6 +1270,7 @@ impl App {
                 if ui.button("Close").clicked() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
+                self.feedback.link(ui);
                 if ui
                     .add(egui::Button::new(
                         egui::RichText::new("Advanced\u{2026}")
@@ -1559,6 +1567,7 @@ impl eframe::App for App {
                 Screen::Rules => self.rules_screen(ui, ctx),
                 Screen::Advanced => self.advanced_screen(ui),
             });
+        self.feedback.show(ctx, &self.version, false);
 
         match action {
             Action::Select(idx) => self.select(idx, ctx),
@@ -1595,6 +1604,25 @@ fn separator(ui: &mut egui::Ui) {
 fn install_fonts(ctx: &egui::Context) -> egui::FontFamily {
     let mut fonts = egui::FontDefinitions::default();
     let mut bold = egui::FontFamily::Proportional;
+    // The feedback box is translated; the other screens are English. Add the
+    // Windows CJK font as a fallback only when Windows itself is in CJK.
+    let cjk: &[&str] = match crate::feedback_i18n::Lang::system() {
+        crate::feedback_i18n::Lang::Ja => &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"],
+        crate::feedback_i18n::Lang::Ko => &["malgun.ttf", "gulim.ttc"],
+        crate::feedback_i18n::Lang::ZhHans => &["msyh.ttc", "simsun.ttc"],
+        crate::feedback_i18n::Lang::ZhHant => &["msjh.ttc", "mingliu.ttc"],
+        _ => &[],
+    };
+    for file in cjk {
+        if let Ok(data) = std::fs::read(format!(r"C:\Windows\Fonts\{file}")) {
+            let name = format!("cjk_{file}");
+            fonts.font_data.insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+            for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                fonts.families.entry(family).or_default().push(name.clone());
+            }
+            break;
+        }
+    }
 
     if let Ok(data) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
         fonts.font_data.insert(
@@ -1617,6 +1645,10 @@ fn install_fonts(ctx: &egui::Context) -> egui::FontFamily {
             vec!["segoe_bold".to_owned(), "segoe".to_owned()],
         );
         bold = egui::FontFamily::Name("bold".into());
+    } else {
+        // Keep the "bold" family registered so feedback.rs never asks for a missing one.
+        let base = fonts.families[&egui::FontFamily::Proportional].clone();
+        fonts.families.insert(egui::FontFamily::Name("bold".into()), base);
     }
 
     ctx.set_fonts(fonts);

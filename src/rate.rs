@@ -203,7 +203,7 @@ pub fn for_locale(locale: &str) -> &'static Words {
 
 /// The language Windows is displayed in, from the environment-free
 /// `GetUserDefaultLocaleName`, or "en" if it cannot be read.
-fn system_locale() -> String {
+pub fn system_locale() -> String {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetUserDefaultLocaleName(name: *mut u16, len: i32) -> i32;

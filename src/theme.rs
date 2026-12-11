@@ -63,12 +63,42 @@ pub fn browser_label(browser: &str) -> &'static str {
 }
 
 /// Colours `rate.rs` asks for.
+#[derive(Clone, Copy)]
 pub struct Palette {
+    pub text: Color32,
     pub muted: Color32,
+    pub accent: Color32,
+    pub on_accent: Color32,
+    pub track: Color32,
+    pub control: Color32,
+    pub border: Color32,
+    pub error: Color32,
 }
 
 pub fn palette(_ctx: &eframe::egui::Context) -> Palette {
-    Palette { muted: FG_DIM }
+    Palette {
+        text: FG,
+        muted: FG_DIM,
+        accent: ACCENT,
+        on_accent: Color32::WHITE,
+        track: BG_ACTIVE,
+        control: BG_CARD,
+        border: BORDER,
+        error: BAD,
+    }
+}
+
+/// The bold family `install_fonts` always registers.
+pub fn semibold() -> eframe::egui::FontFamily {
+    eframe::egui::FontFamily::Name("bold".into())
+}
+
+/// A white raised card, for the feedback box.
+pub fn card(p: Palette) -> eframe::egui::Frame {
+    eframe::egui::Frame::new()
+        .fill(BG_CARD)
+        .stroke(eframe::egui::Stroke::new(1.0, p.border))
+        .corner_radius(RADIUS_CARD)
 }
 
 /// Small text size for quiet lines.
