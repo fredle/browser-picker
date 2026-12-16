@@ -1,6 +1,7 @@
 //! The window: profile picker, rules manager, and default-browser setup guide.
 
 use crate::default_browser as db;
+use crate::i18n::{fill, runs, t};
 use crate::profiles::Profile;
 use crate::rules::{self, Rule};
 use crate::{avatar, install, launch, monitor, theme};
@@ -390,11 +391,14 @@ impl App {
             .find(|p| rules::profile_matches(p, Some(rule)))
         {
             Some(p) => p.label(),
-            None if rule.browser == crate::profiles::CUSTOM => format!(
-                "{} (not found)",
-                rule.dir.as_deref().unwrap_or("Custom browser")
+            None if rule.browser == crate::profiles::CUSTOM => fill(
+                t().rule_not_found,
+                &[("name", rule.dir.as_deref().unwrap_or(t().custom_browser))],
             ),
-            None => format!("{} (not installed)", theme::browser_label(&rule.browser)),
+            None => fill(
+                t().rule_not_installed,
+                &[("name", theme::browser_label(&rule.browser))],
+            ),
         }
     }
 
@@ -524,9 +528,9 @@ impl App {
             let mut sub = theme::browser_label(&profile.browser).to_string();
             if is_default {
                 sub = if sub.is_empty() {
-                    "Default".to_string()
+                    t().default_word.to_string()
                 } else {
-                    format!("{sub}  \u{b7}  Default")
+                    format!("{sub}  \u{b7}  {}", t().default_word)
                 };
             }
             painter.text(
@@ -573,18 +577,21 @@ impl App {
             .show(|ui| {
                 if !domain.is_empty() {
                     if is_default {
-                        if ui.button(format!("Remove default for {domain}")).clicked() {
+                        if ui.button(fill(t().remove_default, &[("domain", &domain)])).clicked() {
                             action = Action::RemoveDefault;
                         }
                     } else if ui
-                        .button(format!("Always use {} for {}", profile.name, domain))
+                        .button(fill(
+                            t().always_use,
+                            &[("profile", &profile.name), ("domain", &domain)],
+                        ))
                         .clicked()
                     {
                         action = Action::SetDefault(idx);
                     }
                     ui.separator();
                 }
-                if ui.button("Manage defaults\u{2026}").clicked() {
+                if ui.button(t().manage_defaults).clicked() {
                     action = Action::Manage;
                 }
             });
@@ -607,7 +614,7 @@ impl App {
         painter.text(
             egui::pos2(rect.left() + PAD, rect.top() + 18.0),
             egui::Align2::LEFT_CENTER,
-            "Open link in\u{2026}",
+            t().open_link_in,
             self.font(15.0, true),
             theme::FG,
         );
@@ -616,10 +623,10 @@ impl App {
         // launched, and stays available as a hover tooltip so nothing is
         // hidden, just made readable.
         let (subtitle, subtitle_color, tooltip) = if let Some(resolved) = &self.resolved_domain {
-            (format!("Opens: {resolved}"), theme::FG, Some(url.clone()))
+            (fill(t().opens, &[("domain", resolved)]), theme::FG, Some(url.clone()))
         } else if self.resolve_rx.is_some() {
             (
-                "Resolving protected link\u{2026}".to_string(),
+                t().resolving.to_string(),
                 theme::FG_DIM,
                 None,
             )
@@ -660,7 +667,7 @@ impl App {
             painter.text(
                 egui::pos2(rect.left() + PAD, rect.center().y),
                 egui::Align2::LEFT_CENTER,
-                "Not your default browser \u{2014} click to set up",
+                t().not_default_warn,
                 self.font(10.5, false),
                 theme::WARN,
             );
@@ -677,7 +684,7 @@ impl App {
             ui.add_space(20.0);
             ui.vertical_centered(|ui| {
                 ui.label(
-                    egui::RichText::new("No Chrome or Edge profiles found.")
+                    egui::RichText::new(t().no_profiles)
                         .color(theme::FG_DIM)
                         .font(self.font(12.0, false)),
                 );
@@ -713,9 +720,9 @@ impl App {
             egui::Sense::hover(),
         );
         let hint = if self.profiles.len() > MAX_VISIBLE {
-            "1\u{2013}9 to pick  \u{b7}  scroll for more  \u{b7}  right-click to set a default  \u{b7}  Esc to cancel"
+            t().hint_scroll
         } else {
-            "1\u{2013}9 to pick  \u{b7}  right-click to set a default  \u{b7}  Esc to cancel"
+            t().hint
         };
         ui.painter().text(
             egui::pos2(rect.left() + PAD, rect.center().y),
@@ -725,7 +732,7 @@ impl App {
             theme::FG_DIM,
         );
 
-        let link = "Manage defaults\u{2026}";
+        let link = t().manage_defaults;
         let galley =
             ui.painter()
                 .layout_no_wrap(link.to_string(), self.font(9.5, false), theme::FG_DIM);
@@ -769,47 +776,37 @@ impl App {
         let (accent, title, body) = match self.status {
             db::Status::Default => (
                 theme::OK,
-                "Browser Picker is your default browser".to_string(),
-                "Every link you click will come here first.".to_string(),
+                t().banner_default_title.to_string(),
+                t().banner_default_body.to_string(),
             ),
             db::Status::Partial => {
                 // Partial always means exactly one scheme, but never build a
                 // sentence with a hole in it if that ever changes.
-                let schemes = if missing.is_empty() {
-                    "some".to_string()
-                } else {
-                    missing.join(" and ")
-                };
-                let owner = current
-                    .clone()
-                    .map(|c| format!(" to {c}"))
-                    .unwrap_or_default();
-                (
-                    theme::WARN,
-                    "Only partly set as your default".to_string(),
-                    format!(
-                        "Windows still sends {schemes} links{owner}. \
-                         Set Browser Picker for both HTTP and HTTPS."
+                let body = match (&current, missing.is_empty()) {
+                    (Some(owner), false) => fill(
+                        t().banner_partial_body,
+                        &[("schemes", &missing.join("/")), ("owner", owner)],
                     ),
-                )
+                    _ => t().banner_partial_body_unknown.to_string(),
+                };
+                (theme::WARN, t().banner_partial_title.to_string(), body)
             }
             db::Status::NotDefault => match current.clone() {
                 Some(name) => (
                     theme::WARN,
-                    format!("{name} is your default browser"),
-                    "Links will open there instead of showing the picker.".to_string(),
+                    fill(t().banner_other_title, &[("name", &name)]),
+                    t().banner_other_body.to_string(),
                 ),
                 None => (
                     theme::WARN,
-                    "No default browser is set".to_string(),
-                    "Set Browser Picker as your default so links come here.".to_string(),
+                    t().banner_none_title.to_string(),
+                    t().banner_none_body.to_string(),
                 ),
             },
             db::Status::NotRegistered => (
                 theme::BAD,
-                "Not registered with Windows".to_string(),
-                "Windows doesn't list Browser Picker yet, so it can't be chosen as your default."
-                    .to_string(),
+                t().banner_unreg_title.to_string(),
+                t().banner_unreg_body.to_string(),
             ),
         };
 
@@ -845,15 +842,11 @@ impl App {
 
             ui.add_space(8.0);
             if self.status == db::Status::NotRegistered {
-                self.step(ui, 1, &[("Click ", false), ("Register now", true), (" below.", false)]);
-                self.step(
-                    ui,
-                    2,
-                    &[("Then follow the steps that appear here to make it your default.", false)],
-                );
+                self.step(ui, 1, &runs(t().register_step1));
+                self.step(ui, 2, &runs(t().register_step2));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Register now").clicked() {
+                    if ui.button(t().register_now).clicked() {
                         let _ = install::register();
                         self.status = db::status();
                         self.status_checked = Instant::now();
@@ -861,36 +854,18 @@ impl App {
                 });
             } else {
                 ui.label(
-                    egui::RichText::new("Windows asks you to confirm this yourself. It takes one click:")
+                    egui::RichText::new(t().confirm_intro)
                         .color(theme::FG_DIM)
                         .font(self.font(10.5, false)),
                 );
                 ui.add_space(4.0);
-                self.step(
-                    ui,
-                    1,
-                    &[("Click ", false), ("Open Windows settings", true), (" below.", false)],
-                );
-                self.step(
-                    ui,
-                    2,
-                    &[
-                        ("At the very top of that page, next to ", false),
-                        ("\u{201c}Make Browser Picker your default browser\u{201d}", true),
-                        (", click ", false),
-                        ("Set default", true),
-                        (".", false),
-                    ],
-                );
-                self.step(
-                    ui,
-                    3,
-                    &[("Come back here. This box turns green straight away.", false)],
-                );
+                self.step(ui, 1, &runs(t().settings_step1));
+                self.step(ui, 2, &runs(t().settings_step2));
+                self.step(ui, 3, &runs(t().settings_step3));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     let open = egui::Button::new(
-                        egui::RichText::new("Open Windows settings")
+                        egui::RichText::new(t().open_settings)
                             .color(egui::Color32::WHITE)
                             .font(self.font(11.0, true)),
                     )
@@ -901,10 +876,7 @@ impl App {
                 });
                 ui.add_space(6.0);
                 ui.label(
-                    egui::RichText::new(
-                        "No Set default button (older Windows)? Scroll down to HTTP and HTTPS \
-                         and choose Browser Picker for each.",
-                    )
+                    egui::RichText::new(t().older_windows)
                     .color(theme::FG_DIM)
                     .font(self.font(9.5, false)),
                 );
@@ -945,7 +917,7 @@ impl App {
             ui.set_width(ui.available_width());
             if let Some(err) = &self.update_apply_error {
                 ui.label(
-                    egui::RichText::new(format!("Couldn't install the update: {err}"))
+                    egui::RichText::new(fill(t().update_failed, &[("err", err)]))
                         .color(theme::BAD)
                         .font(self.font(11.0, false)),
                 );
@@ -956,18 +928,18 @@ impl App {
             };
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "Browser Picker {} is available",
-                        info.TargetFullRelease.Version
+                    egui::RichText::new(fill(
+                        t().update_available,
+                        &[("version", &info.TargetFullRelease.Version)],
                     ))
                     .color(theme::FG)
                     .font(self.font(11.5, true)),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let label = if self.update_applying {
-                        "Updating\u{2026}"
+                        t().updating
                     } else {
-                        "Update & restart"
+                        t().update_restart
                     };
                     if ui
                         .add_enabled(!self.update_applying, egui::Button::new(label))
@@ -986,16 +958,13 @@ impl App {
     fn rules_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.add_space(12.0);
         ui.label(
-            egui::RichText::new("Default browser rules")
+            egui::RichText::new(t().rules_title)
                 .color(theme::FG)
                 .font(self.font(15.0, true)),
         );
         ui.add_space(2.0);
         ui.label(
-            egui::RichText::new(format!(
-                "Matching links open automatically. Hold {} while clicking a link to choose instead.",
-                crate::bypass::KEY_NAME
-            ))
+            egui::RichText::new(fill(t().rules_intro, &[("key", crate::bypass::KEY_NAME)]))
             .color(theme::FG_DIM)
             .font(self.font(10.5, false)),
         );
@@ -1013,15 +982,11 @@ impl App {
         if ui
             .checkbox(
                 &mut unwrap_enabled,
-                egui::RichText::new("Resolve protected links (Mimecast, SafeLinks, Proofpoint\u{2026}) to their real destination")
+                egui::RichText::new(t().unwrap_label)
                     .font(self.font(11.0, false))
                     .color(theme::FG),
             )
-            .on_hover_text(
-                "Shows and matches rules against the real site behind a wrapped link.\n\
-                 Sends a request to the sender's link-protection service to resolve it,\n\
-                 which registers as a click against the original email link.",
-            )
+            .on_hover_text(t().unwrap_hover)
             .changed()
         {
             self.settings.unwrap_wrapped_links = unwrap_enabled;
@@ -1039,7 +1004,7 @@ impl App {
             .show(ui, |ui| {
                 if self.rules.is_empty() {
                     ui.label(
-                        egui::RichText::new("No rules yet.")
+                        egui::RichText::new(t().no_rules)
                             .color(theme::FG_DIM)
                             .font(self.font(11.0, false)),
                     );
@@ -1068,9 +1033,9 @@ impl App {
                         ui.set_width(ui.available_width());
                         ui.horizontal(|ui| {
                             let kind = match rule.kind.as_str() {
-                                "domain" => "Domain",
-                                "pattern" => "Pattern",
-                                "url" => "Exact URL",
+                                "domain" => t().kind_domain,
+                                "pattern" => t().kind_pattern,
+                                "url" => t().kind_url,
                                 other => other,
                             };
                             ui.label(
@@ -1107,9 +1072,9 @@ impl App {
                                     if ui
                                         .button(
                                             egui::RichText::new(if editing_this {
-                                                "Editing"
+                                                t().editing
                                             } else {
-                                                "Edit"
+                                                t().edit
                                             })
                                             .font(self.font(10.0, false))
                                             .color(
@@ -1154,9 +1119,9 @@ impl App {
         let editing = self.editing.clone();
         ui.label(
             egui::RichText::new(if editing.is_some() {
-                "Edit rule"
+                t().edit_rule
             } else {
-                "Add rule"
+                t().add_rule
             })
             .color(theme::FG)
             .font(self.font(11.5, true)),
@@ -1173,9 +1138,9 @@ impl App {
         let radio_font = self.font(11.0, false);
         ui.horizontal(|ui| {
             for (value, label) in [
-                ("domain", "Domain"),
-                ("pattern", "Pattern (*)"),
-                ("url", "Exact URL"),
+                ("domain", t().kind_domain),
+                ("pattern", t().radio_pattern),
+                ("url", t().kind_url),
             ] {
                 ui.radio_value(
                     &mut self.form_kind,
@@ -1218,7 +1183,7 @@ impl App {
                         );
                     }
                 });
-            let commit = if editing.is_some() { "Save" } else { "Add" };
+            let commit = if editing.is_some() { t().save } else { t().add };
             if ui.button(commit).clicked() {
                 let pattern = self.form_pattern.trim().to_string();
                 if !pattern.is_empty() {
@@ -1239,7 +1204,7 @@ impl App {
                     self.editing = None;
                 }
             }
-            if editing.is_some() && ui.button("Cancel").clicked() {
+            if editing.is_some() && ui.button(t().cancel).clicked() {
                 cancel = true;
             }
         });
@@ -1267,17 +1232,17 @@ impl App {
                     .font(self.font(9.0, false)),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Close").clicked() {
+                if ui.button(t().close).clicked() {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 self.feedback.link(ui);
                 if ui
                     .add(egui::Button::new(
-                        egui::RichText::new("Advanced\u{2026}")
+                        egui::RichText::new(t().advanced)
                             .color(theme::FG_DIM)
                             .font(self.font(10.0, false)),
                     ).frame(false))
-                    .on_hover_text("Custom browsers with their own command-line flags")
+                    .on_hover_text(t().advanced_hover)
                     .clicked()
                 {
                     self.adv_error = None;
@@ -1301,16 +1266,13 @@ impl App {
     fn advanced_screen(&mut self, ui: &mut egui::Ui) {
         ui.add_space(12.0);
         ui.label(
-            egui::RichText::new("Custom browsers")
+            egui::RichText::new(t().custom_title)
                 .color(theme::FG)
                 .font(self.font(15.0, true)),
         );
         ui.add_space(2.0);
         ui.label(
-            egui::RichText::new(
-                "Add any browser program with its own flags. It appears in the picker \
-                 and in rules like a normal profile. The link is added after the flags.",
-            )
+            egui::RichText::new(t().custom_intro)
             .color(theme::FG_DIM)
             .font(self.font(10.5, false)),
         );
@@ -1323,7 +1285,7 @@ impl App {
             .show(ui, |ui| {
                 if self.settings.custom_browsers.is_empty() {
                     ui.label(
-                        egui::RichText::new("None yet.")
+                        egui::RichText::new(t().none_yet)
                             .color(theme::FG_DIM)
                             .font(self.font(11.0, false)),
                     );
@@ -1353,9 +1315,9 @@ impl App {
                                         .font(self.font(9.5, false)),
                                 )
                                 .on_hover_text(if found {
-                                    "Command line, before the link"
+                                    t().cmd_hover_ok
                                 } else {
-                                    "Program not found: this entry is hidden from the picker"
+                                    t().cmd_hover_missing
                                 });
                             });
                             ui.with_layout(
@@ -1389,7 +1351,7 @@ impl App {
         ui.add_space(10.0);
 
         ui.label(
-            egui::RichText::new("Add custom browser")
+            egui::RichText::new(t().add_custom)
                 .color(theme::FG)
                 .font(self.font(11.5, true)),
         );
@@ -1400,7 +1362,7 @@ impl App {
         ui.add(
             egui::TextEdit::singleline(&mut self.adv_name)
                 .desired_width(width)
-                .hint_text("Name, e.g. Chrome (debug)")
+                .hint_text(t().name_hint)
                 .font(f.clone()),
         );
         ui.add_space(6.0);
@@ -1408,7 +1370,7 @@ impl App {
             ui.add(
                 egui::TextEdit::singleline(&mut self.adv_exe)
                     .desired_width(width - 130.0)
-                    .hint_text("Program, e.g. C:\\...\\chrome.exe")
+                    .hint_text(fill(t().program_hint, &[("example", r"C:\...\chrome.exe")]))
                     .font(f.clone()),
             );
             for (label, exe) in [
@@ -1418,7 +1380,7 @@ impl App {
                 if let Some(exe) = exe {
                     if ui
                         .button(egui::RichText::new(label).font(small.clone()))
-                        .on_hover_text(format!("Use {}", exe.display()))
+                        .on_hover_text(fill(t().use_exe, &[("path", &exe.display().to_string())]))
                         .clicked()
                     {
                         self.adv_exe = exe.display().to_string();
@@ -1430,37 +1392,37 @@ impl App {
         ui.add(
             egui::TextEdit::singleline(&mut self.adv_args)
                 .desired_width(width)
-                .hint_text(r#"Flags, e.g. --remote-debugging-port=9222 --user-data-dir="C:\chrome-debug""#)
+                .hint_text(fill(
+                    t().flags_hint,
+                    &[("example", r#"--remote-debugging-port=9222 --user-data-dir="C:\chrome-debug""#)],
+                ))
                 .font(f.clone()),
         );
         ui.add_space(4.0);
         ui.label(
-            egui::RichText::new(
-                "Chrome and Edge ignore --remote-debugging-port on your normal profile: \
-                 give a separate --user-data-dir.",
-            )
+            egui::RichText::new(t().adv_note)
             .color(theme::FG_DIM)
             .font(self.font(9.5, false)),
         );
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if ui.button("Add").clicked() {
+            if ui.button(t().add).clicked() {
                 let entry = crate::settings::CustomBrowser {
                     name: self.adv_name.trim().to_string(),
                     exe: self.adv_exe.trim().trim_matches('"').to_string(),
                     args: self.adv_args.trim().to_string(),
                 };
                 self.adv_error = if entry.name.is_empty() {
-                    Some("Give it a name.".into())
+                    Some(t().err_name.into())
                 } else if self
                     .settings
                     .custom_browsers
                     .iter()
                     .any(|c| c.name.eq_ignore_ascii_case(&entry.name))
                 {
-                    Some("That name is already used.".into())
+                    Some(t().err_dup.into())
                 } else if !std::path::Path::new(&entry.exe).is_file() {
-                    Some("Program not found: give the full path to the .exe.".into())
+                    Some(t().err_exe.into())
                 } else {
                     None
                 };
@@ -1485,7 +1447,7 @@ impl App {
         ui.add_space(12.0);
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Back").clicked() {
+                if ui.button(t().back).clicked() {
                     self.go_to(Screen::Rules);
                 }
             });
@@ -1604,8 +1566,7 @@ fn separator(ui: &mut egui::Ui) {
 fn install_fonts(ctx: &egui::Context) -> egui::FontFamily {
     let mut fonts = egui::FontDefinitions::default();
     let mut bold = egui::FontFamily::Proportional;
-    // The feedback box is translated; the other screens are English. Add the
-    // Windows CJK font as a fallback only when Windows itself is in CJK.
+    // Add the Windows CJK font as a fallback only when Windows itself is in CJK.
     let cjk: &[&str] = match crate::feedback_i18n::Lang::system() {
         crate::feedback_i18n::Lang::Ja => &["YuGothM.ttc", "meiryo.ttc", "msgothic.ttc"],
         crate::feedback_i18n::Lang::Ko => &["malgun.ttf", "gulim.ttc"],

@@ -105,15 +105,13 @@ pub fn run_register_quiet() -> i32 {
 
 pub fn run_install() {
     if let Err(e) = register() {
-        message(&format!("Could not register with Windows:\n{e}"), true);
+        message(
+            &crate::i18n::fill(crate::i18n::t().install_failed, &[("err", &e.to_string())]),
+            true,
+        );
         return;
     }
-    message(
-        "Browser Picker is registered with Windows.\n\n\
-         Last step: Windows only lets you choose a default browser by hand. \
-         Click OK to open Default apps, then set Browser Picker for HTTP and HTTPS.",
-        false,
-    );
+    message(crate::i18n::t().install_done, false);
     crate::default_browser::open_default_apps_settings();
 }
 
@@ -131,9 +129,5 @@ pub fn run_unregister_quiet() -> i32 {
 
 pub fn run_uninstall() {
     let _ = unregister();
-    message(
-        "Browser Picker has been unregistered.\n\n\
-         Remember to pick a different default browser in Settings > Apps > Default apps.",
-        false,
-    );
+    message(crate::i18n::t().uninstall_done, false);
 }

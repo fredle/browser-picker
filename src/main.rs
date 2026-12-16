@@ -19,6 +19,7 @@ mod bypass;
 mod default_browser;
 mod feedback;
 mod feedback_i18n;
+mod i18n;
 mod install;
 mod launch;
 mod monitor;
