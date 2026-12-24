@@ -274,7 +274,14 @@ impl App {
         let t = self.t;
         let p = theme::palette(ui.ctx());
         widgets::section(ui, "", |ui| {
-            widgets::field(ui, t.test_title, t.test_hint, &mut tab.test, f32::INFINITY);
+            let title = ui.label(RichText::new(t.test_title).size(16.0).family(theme::semibold()));
+            ui.add(
+                egui::TextEdit::singleline(&mut tab.test)
+                    .hint_text(t.test_hint)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin::symmetric(8, 6)),
+            )
+            .labelled_by(title.id);
             if tab.test.trim().is_empty() {
                 return;
             }

@@ -78,11 +78,17 @@ const NARROW: f32 = 640.0;
 
 /// Edit and Delete at the end of a row: words, or symbols where space is short.
 pub fn row_button(ui: &mut egui::Ui, narrow: bool, glyph: &str, text: &str, name: &str) -> egui::Response {
-    if narrow { icon_button(ui, glyph, name, true) } else { named_button(ui, text, name) }
+    if narrow {
+        return icon_button(ui, glyph, name, true);
+    }
+    let size = egui::vec2(row_button_width(ui, false, text), ui.spacing().interact_size.y);
+    let response = ui.add_sized(size, egui::Button::new(text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, name));
+    response
 }
 
 pub fn row_button_width(ui: &egui::Ui, narrow: bool, text: &str) -> f32 {
-    if narrow { ICON } else { width_of(ui, text) }
+    if narrow { ICON } else { width_of(ui, text).max(ui.spacing().interact_size.x) }
 }
 
 pub fn is_narrow(width: f32) -> bool {

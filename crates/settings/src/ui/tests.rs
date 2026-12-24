@@ -1,7 +1,7 @@
 //! The window driven through its accessibility tree, on a made-up machine:
 //! temporary data and browsers, and a stand-in for Windows.
 
-use super::{App, Options, Page};
+use super::{App, Options, Page, Tab};
 use crate::instance::Instance;
 use crate::model::data::FindRoots;
 use crate::system::{Registration, System};
@@ -428,4 +428,49 @@ fn rules_can_be_dragged_into_a_new_order() {
     h.drop_at(to);
     h.run_steps(4);
     assert_eq!(rules(&dir), ["b.com", "c.com", "a.com"]);
+}
+
+/// At the smallest window, everything on a row stays inside the card's padding.
+#[test]
+fn row_controls_stay_inside_their_cards_at_the_smallest_width() {
+    let dir = machine("ui-narrow");
+    with_rules(&dir, &["a.com", "a-rather-long-subdomain-name.of-some-company.example"]);
+    let exe = dir.0.join(r"pf\Google\Chrome\Application\chrome.exe").display().to_string();
+    let entry = crate::model::data::check_custom("Debug", &exe, "", &[], None).ok().unwrap();
+    store(&dir).update_settings(|s| s.custom_browsers.push(entry)).unwrap();
+    for lang in [Lang::En, Lang::De] {
+        let mut h = open(&dir, &Fake::new(Status::Default));
+        h.state_mut().t = crate::i18n::texts(lang);
+        h.set_size(egui::vec2(520.0, 900.0));
+        h.run_steps(4);
+        for tab in [Tab::Rules, Tab::Browsers] {
+            h.state_mut().tab = tab;
+            h.run_steps(4);
+            assert_rows_hold_their_controls(&h, tab);
+        }
+    }
+}
+
+fn assert_rows_hold_their_controls(h: &Harness<'_, App>, tab: Tab) {
+    let cards: Vec<egui::Rect> = h
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|c| match &c.shape {
+            egui::Shape::Rect(r) if [52.0, 54.0].contains(&r.rect.height()) => Some(r.rect),
+            _ => None,
+        })
+        .collect();
+    assert!(cards.len() >= 2, "no row cards found on {tab:?}");
+    let mut checked = 0;
+    for role in [Role::Button, Role::CheckBox] {
+        for node in h.query_all_by_role(role) {
+            let rect = node.rect();
+            let Some(card) = cards.iter().find(|c| c.y_range().contains(rect.center().y)) else { continue };
+            let inside = card.shrink2(egui::vec2(8.0, 0.0)).expand(0.5);
+            assert!(inside.contains_rect(rect), "{tab:?}: {rect:?} sticks out of {card:?}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 8, "only {checked} row controls found on {tab:?}");
 }

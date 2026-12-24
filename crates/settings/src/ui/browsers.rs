@@ -87,13 +87,11 @@ impl App {
         ui.spacing_mut().item_spacing.y = 4.0;
         let mut number = 0;
         let count = all.len();
-        // With a custom entry about, every row leaves room for its buttons.
-        let columns = all.iter().any(|c| c.target.browser == CUSTOM);
         for (index, choice) in all.into_iter().enumerate() {
             let shown = self.data.is_shown(&choice.target);
             number += usize::from(shown);
             let key = (shown && number <= 9).then_some(number);
-            self.browser_row(ui, index, count, key, &choice, shown, columns, &mut acts);
+            self.browser_row(ui, index, count, key, &choice, shown, &mut acts);
         }
         for entry in broken {
             ui.push_id(("broken", &entry.name), |ui| {
@@ -160,7 +158,6 @@ impl App {
         key: Option<usize>,
         choice: &Choice,
         shown: bool,
-        columns: bool,
         acts: &mut Vec<Act>,
     ) {
         let t = self.t;
@@ -199,8 +196,9 @@ impl App {
         let gap = row.spacing().item_spacing.x;
         let narrow = widgets::is_narrow(rect.width());
         let show = if narrow { "" } else { t.show };
-        let mut buttons = widgets::width_of(row, show) + 24.0 + 2.0 * widgets::ICON + 3.0 * gap;
-        if columns {
+        let show_width = if narrow { widgets::ICON } else { widgets::width_of(row, show) + 24.0 };
+        let mut buttons = show_width + 2.0 * widgets::ICON + 2.0 * gap;
+        if custom {
             buttons += widgets::row_button_width(row, narrow, t.edit)
                 + widgets::row_button_width(row, narrow, t.delete)
                 + 2.0 * gap;
@@ -219,8 +217,24 @@ impl App {
             }
         });
 
+        if custom {
+            let entry = choice.target.dir.clone().unwrap_or_default();
+            let label = fill(t.edit_named, &[("name", &name)]);
+            let edit = widgets::row_button(row, narrow, widgets::EDIT, t.edit, &label);
+            let label = fill(t.delete_named, &[("name", &name)]);
+            let delete = widgets::row_button(row, narrow, widgets::DELETE, t.delete, &label);
+            follow_focus(&edit);
+            follow_focus(&delete);
+            if edit.clicked() {
+                acts.push(Act::Edit(entry.clone()));
+            }
+            if delete.clicked() {
+                acts.push(Act::Delete(entry));
+            }
+        }
+
         let mut on = shown;
-        let check = row.checkbox(&mut on, show);
+        let check = row.add_sized([show_width, 28.0], egui::Checkbox::new(&mut on, show));
         let show_name = fill(t.show_named, &[("name", &name)]);
         check.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &show_name));
         let check = check.on_hover_text(&show_name);
@@ -238,22 +252,6 @@ impl App {
         if down.clicked() {
             acts.push(Act::Move(index, index + 1));
         }
-        if custom {
-            let entry = choice.target.dir.clone().unwrap_or_default();
-            let label = fill(t.edit_named, &[("name", &name)]);
-            let edit = widgets::row_button(row, narrow, widgets::EDIT, t.edit, &label);
-            let label = fill(t.delete_named, &[("name", &name)]);
-            let delete = widgets::row_button(row, narrow, widgets::DELETE, t.delete, &label);
-            follow_focus(&edit);
-            follow_focus(&delete);
-            if edit.clicked() {
-                acts.push(Act::Edit(entry.clone()));
-            }
-            if delete.clicked() {
-                acts.push(Act::Delete(entry));
-            }
-        }
-
         if let Some(pointer) = ui.ctx().pointer_latest_pos()
             && rect.expand2(egui::vec2(0.0, 2.0)).contains(pointer)
             && let Some(dragged) = egui::DragAndDrop::payload::<Dragged>(ui.ctx())
