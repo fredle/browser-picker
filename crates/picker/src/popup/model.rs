@@ -258,7 +258,8 @@ impl Model {
         let failed = |name: &str, e: &LaunchError| {
             let mut text = fill(t.launch_failed, &[("name", name)]);
             if let LaunchError::Refused { reason, .. } = e {
-                text = format!("{text} {}", reason.trim());
+                // Windows leaves the place for the program's name open.
+                text = format!("{text} {}", reason.trim().replace("%1", name));
             }
             text
         };
@@ -690,10 +691,10 @@ mod tests {
         let m = with_rule(|rule| Ask::TargetMissing { rule, missing: Missing::Browser });
         assert!(m.strips()[0].error && m.strips()[0].text.contains("github.com in Chrome"));
         assert_eq!(m.rule_note(), None);
-        let refused = LaunchError::Refused { exe: "x".into(), reason: "Access is denied.\r\n".into() };
+        let refused = LaunchError::Refused { exe: "x".into(), reason: "%1 is not a program.\r\n".into() };
         let mut m = model(3);
         m.open_failed("Work, Chrome".into(), refused);
-        assert_eq!(m.strips()[0].text, "Couldn't open Work, Chrome. Access is denied.");
+        assert_eq!(m.strips()[0].text, "Couldn't open Work, Chrome. Work, Chrome is not a program.");
         let mut m = model(0);
         assert!(m.strips()[0].settings);
         assert_eq!(m.press(Id::Strip(0)), Action::Settings);

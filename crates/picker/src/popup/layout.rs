@@ -231,6 +231,9 @@ fn arrange(m: &Model, measure: &dyn Measure, scale: Scale, room: (i32, i32), les
         lines: vec![text(left, caption_y, words, Font::Caption, Tone::Dim)],
     });
 
+    // Room for a symbol in front of text; symbols grow with the text too.
+    let sign_width = measure.width(Font::Icon, "\u{e713}").max(px(16));
+
     // Where the link goes.
     let mut y = top + button + px(2);
     let host_height = line_height(Font::HostStrong);
@@ -271,12 +274,12 @@ fn arrange(m: &Model, measure: &dyn Measure, scale: Scale, room: (i32, i32), les
 
     for (i, strip) in m.strips().iter().take(if less < 3 { 9 } else { 1 }).enumerate() {
         let (pad, arrow) = (px(10), if strip.settings { px(20) } else { 0 });
-        let mark = px(24);
+        let mark = sign_width + px(8);
         let (mut lines, bottom) =
             paragraph(left + pad + mark, y + px(8), &strip.text, Font::Body, Tone::Text, inner - 2 * pad - mark - arrow, 4);
         let rect = Rect::new(left, y, inner, bottom + px(8) - y);
         let sign = if strip.error { "\u{e783}" } else { "\u{e946}" };
-        lines.push(centred(measure, sign, Rect::new(left + pad, y + px(8), px(16), line_height(Font::Body)), Tone::Accent));
+        lines.push(centred(measure, sign, Rect::new(left + pad, y + px(8), sign_width, line_height(Font::Body)), Tone::Accent));
         if strip.settings {
             lines.push(centred(measure, "\u{e76c}", Rect::new(rect.right() - pad - px(12), y, px(12), rect.h), Tone::Dim));
         }
@@ -316,13 +319,13 @@ fn arrange(m: &Model, measure: &dyn Measure, scale: Scale, room: (i32, i32), les
         buttons.push((Id::Update, "\u{e896}", m.texts.update_ready));
     }
     for (id, sign, words) in buttons {
-        let words = fit(measure, Font::Body, words, w - px(16) - px(42));
+        let words = fit(measure, Font::Body, words, w - px(16) - sign_width - px(26));
         let mut wide = measure.width(Font::Body, &words);
         if id == Id::Copy {
             // As wide as either wording, so nothing moves when it changes.
             wide = wide.max(measure.width(Font::Body, m.texts.copied)).max(measure.width(Font::Body, m.texts.copy_link));
         }
-        let wide = (wide + px(42)).min(w - px(16));
+        let wide = (wide + sign_width + px(26)).min(w - px(16));
         if x + wide > w - px(8) && x > px(8) {
             x = px(8);
             y += high;
@@ -333,8 +336,8 @@ fn arrange(m: &Model, measure: &dyn Measure, scale: Scale, room: (i32, i32), les
             id,
             rect,
             lines: vec![
-                centred(measure, sign, Rect::new(x + px(8), y, px(16), high), tone),
-                text(x + px(32), y + px(6), words, Font::Body, tone),
+                centred(measure, sign, Rect::new(x + px(8), y, sign_width, high), tone),
+                text(x + sign_width + px(16), y + px(6), words, Font::Body, tone),
             ],
         });
         x += wide;
@@ -454,7 +457,7 @@ fn fit_end(measure: &dyn Measure, font: Font, text: &str, width: i32) -> String 
     }
     let starts: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
     let n = starts.partition_point(|&s| measure.width(font, &format!("\u{2026}{}", &text[s..])) > width);
-    starts.get(n).map_or_else(String::new, |&s| format!("\u{2026}{}", &text[s..]))
+    starts.get(n).map_or_else(String::new, |&s| format!("\u{2026}{}", text[s..].trim_start_matches('.')))
 }
 
 /// Breaks text into lines, at most `max`, the last one shortened if need be.
