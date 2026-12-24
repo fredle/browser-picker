@@ -5,6 +5,11 @@ use browser_picker_core::lang::Lang;
 use eframe::egui;
 use std::sync::Arc;
 
+/// Yu Gothic sits higher on the line than Segoe UI does: it is moved down by
+/// this share of the text size so mixed text shares a baseline. The Korean and
+/// Chinese fonts line up as they are.
+const DROPPED: (&str, f32) = ("YuGothM.ttc", 0.2);
+
 /// Which CJK fonts are needed, as bits.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub struct Scripts(u8);
@@ -77,7 +82,9 @@ pub fn install(ctx: &egui::Context, scripts: Scripts) {
             continue;
         }
         if let Some((file, data)) = files.iter().find_map(|f| read(f).map(|d| (*f, d))) {
-            add(&mut fonts, file, data);
+            let drop = if file == DROPPED.0 { DROPPED.1 } else { 0.0 };
+            let tweak = egui::FontTweak { y_offset_factor: drop, ..Default::default() };
+            fonts.font_data.insert(file.into(), Arc::new(egui::FontData::from_owned(data).tweak(tweak)));
             for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace, bold()] {
                 fonts.families.entry(family).or_default().push(file.into());
             }

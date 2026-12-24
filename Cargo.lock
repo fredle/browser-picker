@@ -491,7 +491,7 @@ dependencies = [
 
 [[package]]
 name = "browser_picker"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "browser_picker_core",
  "windows",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "browser_picker_core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "browser_picker_settings"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "browser_picker_core",
  "eframe",

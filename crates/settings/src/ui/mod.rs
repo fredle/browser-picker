@@ -106,6 +106,16 @@ pub struct App {
     window: isize,
 }
 
+/// The app icon, for the title bar and taskbar.
+fn window_icon() -> egui::IconData {
+    let ico = include_bytes!("../../../../assets/browser_picker.ico");
+    let picture = image::load_from_memory_with_format(ico, image::ImageFormat::Ico)
+        .map(|i| i.into_rgba8())
+        .unwrap_or_default();
+    let (width, height) = picture.dimensions();
+    egui::IconData { rgba: picture.into_raw(), width, height }
+}
+
 pub fn run(
     store: Store,
     roots: FindRoots,
@@ -116,7 +126,9 @@ pub fn run(
     let viewport = egui::ViewportBuilder::default()
         .with_title("Browser Picker")
         .with_inner_size([780.0, 700.0])
-        .with_min_inner_size([520.0, 440.0]);
+        .with_min_inner_size([520.0, 440.0])
+        // Without this the title bar and taskbar show eframe's own logo.
+        .with_icon(Arc::new(window_icon()));
 
     // DX12 only: the default also probes OpenGL/Vulkan, and AMD's OpenGL driver
     // (atio6axx.dll) access-violates at startup on some machines, which killed

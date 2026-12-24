@@ -78,6 +78,37 @@ impl From<io::Error> for StoreError {
 
 type Parsed<T> = Option<(T, usize)>;
 
+/// Whether an old data folder holds anything worth copying.
+fn has_data(dir: &Path) -> bool {
+    dir.join(RULES).exists() || dir.join(SETTINGS).exists()
+}
+
+/// Velopack's Setup renames the folder it installs over to `<name>.<16 random
+/// characters>` next to it, runs our install hook, then deletes it. Returns the
+/// newest such folder that holds the user's files.
+fn rollback_copy(legacy: &Path) -> Option<PathBuf> {
+    let prefix = format!("{}.", legacy.file_name()?.to_str()?);
+    let written = |dir: &Path| {
+        [RULES, SETTINGS]
+            .iter()
+            .filter_map(|name| dir.join(name).metadata().ok()?.modified().ok())
+            .max()
+    };
+    std::fs::read_dir(legacy.parent()?)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            entry.file_name().to_str().is_some_and(|name| {
+                name.strip_prefix(&prefix).is_some_and(|random| {
+                    random.len() == 16 && random.bytes().all(|b| b.is_ascii_alphanumeric())
+                })
+            })
+        })
+        .map(|entry| entry.path())
+        .filter(|dir| has_data(dir))
+        .max_by_key(|dir| written(dir))
+}
+
 /// The data folder. Cheap to open and to clone.
 #[derive(Clone, Debug)]
 pub struct Store {
@@ -134,6 +165,13 @@ impl Store {
         if self.dir.join(STATE).exists() {
             return Ok(()); // another process got here first
         }
+        // Setup.exe run over an installed copy has by now renamed that folder
+        // aside, and deletes it when the install ends: copy from there.
+        let rollback = match has_data(legacy) {
+            true => None,
+            false => rollback_copy(legacy),
+        };
+        let legacy = rollback.as_deref().unwrap_or(legacy);
         let mut state = State::default();
         for name in [RULES, SETTINGS] {
             let old = match read(&legacy.join(name)) {

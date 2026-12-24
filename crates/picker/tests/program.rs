@@ -134,6 +134,28 @@ fn a_rule_opens_its_browser_with_the_original_link() {
 }
 
 #[test]
+fn install_over_an_old_copy_keeps_the_users_files() {
+    let m = Machine::new("setup-over");
+    // What Velopack's Setup leaves while the install hook runs: a fresh
+    // install folder, and the old one renamed beside it.
+    m.dir.file(r"old\current\browser_picker.exe", "");
+    m.dir.file(
+        r"old.Ab3dEf6hIj9lMn2p\rules.json",
+        r#"[{"pattern":"a.com","type":"domain","browser":"edge","dir":"Default","private":false}]"#,
+    );
+    m.dir.file(
+        r"old.Ab3dEf6hIj9lMn2p\settings.json",
+        r#"{"unwrap_wrapped_links":true}"#,
+    );
+    assert!(m.run(&["--veloapp-install", "0.2.1"]).status.success());
+    // Setup deletes the renamed folder once the hook has ended.
+    std::fs::remove_dir_all(m.dir.0.join("old.Ab3dEf6hIj9lMn2p")).unwrap();
+    let text = |name: &str| std::fs::read_to_string(m.dir.0.join("data").join(name)).unwrap();
+    assert!(text("rules.json").contains("a.com"));
+    assert!(text("settings.json").contains("unwrap_wrapped_links"));
+}
+
+#[test]
 fn velopack_hooks_register_move_the_data_and_unregister() {
     let m = Machine::new("hooks");
     m.dir.file(
