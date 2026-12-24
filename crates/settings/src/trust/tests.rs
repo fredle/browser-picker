@@ -135,6 +135,9 @@ fn the_manifest_must_be_the_one_offered() {
     refused(judge("OtherApp", "0.1.12", "0.1.11", &[]), "package id");
     refused(judge(PACKAGE_ID, "0.1.13", "0.1.11", &[]), "offered 0.1.12");
     refused(judge(PACKAGE_ID, "0.1.12", "0.1.12", &[]), "not newer");
+    refused(judge(PACKAGE_ID, "0.1.12", "0.1.13-local.1", &[]), "not newer");
+    // Past the version rule, on to the programs.
+    refused(judge(PACKAGE_ID, "0.1.12", "0.1.12-local.1", &[]), "is missing");
     refused(judge(PACKAGE_ID, "0.1.12", "0.1.11", &[]), "browser_picker.exe is missing");
     let dir = TestDir::new("trust-junk");
     let junk = dir.file("p.nupkg", "not a zip");

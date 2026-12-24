@@ -157,7 +157,10 @@ pub fn check(package: &Path, offered: &str, running: &str, scratch: &Scratch) ->
         return Err(format!("version {version}, offered {offered}"));
     }
     let new = numbers(&version);
-    if new <= numbers(running) {
+    // A release also follows its own pre-release (0.2.0-local.1), as velopack
+    // has it when it offers the update.
+    let old = numbers(running);
+    if new < old || (new == old && !(running.contains('-') && !version.contains('-'))) {
         return Err(format!("version {version} is not newer than {running}"));
     }
     for wanted in PROGRAMS {
