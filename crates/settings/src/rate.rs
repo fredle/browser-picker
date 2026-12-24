@@ -2,25 +2,14 @@
 //!
 //! Rules (owner, 2026-12-09; Microsoft Store policy: no incentives, no
 //! pressure, no star-rating question of our own):
-//! - only when the app has a valid Store id (`STORE_ID` in `app.rs`);
+//! - only when the app has a valid Store id;
 //! - only after a genuinely good moment (`good_moment`), and never right
 //!   after an error (`bad_moment` hides it);
 //! - never in the first sessions: the line needs `MIN_GOOD_SESSIONS` sessions
 //!   that each had a good moment;
 //! - once per version at most, and never again after a click or a dismiss;
 //! - state is kept in `state.json` only (core's `RateState`). Nothing is sent anywhere.
-//!
-//! Wiring: keep a `crate::rate::RatePrompt` in `App`, call
-//! `good_moment`/`bad_moment` where a task succeeds or fails, and call
-//! `prompt.show(...)` once per frame in a spot that is always visible (the
-//! footer or the result bar). It paints nothing while hidden.
-//!
-//! The words are here, not in the app's own i18n, so the module drops into
-//! any app. Pass the app's language as a code (`"de"`, `"zh-Hans"`, or a
-//! Windows locale such as `"pt-BR"`); `None` follows Windows.
 
-use crate::theme;
-use eframe::egui;
 use browser_picker_core::state::RateState;
 
 /// Sessions with a good moment needed before the line first appears.
@@ -41,148 +30,55 @@ fn eligible(state: &RateState, version: &str, store_id: &str) -> bool {
         && state.shown_version != version
 }
 
-/// This session's side of the prompt.
+/// This session's side of the prompt. A good moment may happen on one tab and
+/// the line is shown on another, so "shown" is only noted once it really is.
 #[derive(Default)]
 pub struct RatePrompt {
     counted: bool,
+    earned: bool,
     visible: bool,
 }
 
 impl RatePrompt {
     /// A task just succeeded with nothing wrong. Returns true when `state`
-    /// changed and the state should be saved.
-    pub fn good_moment(&mut self, state: &mut RateState, version: &str, store_id: &str) -> bool {
+    /// changed and should be saved.
+    pub fn good_moment(&mut self, state: &mut RateState, store_id: &str) -> bool {
         if review_url(store_id).is_none() {
             return false;
         }
-        let mut changed = false;
-        if !self.counted {
-            self.counted = true;
-            state.good_sessions = state.good_sessions.saturating_add(1);
-            changed = true;
+        self.earned = true;
+        if self.counted {
+            return false;
         }
-        if !self.visible && eligible(state, version, store_id) {
-            self.visible = true;
-            state.shown_version = version.to_owned();
-            changed = true;
-        }
-        changed
+        self.counted = true;
+        state.good_sessions = state.good_sessions.saturating_add(1);
+        true
     }
 
     /// Something failed: take the line away for this session.
     pub fn bad_moment(&mut self) {
+        self.earned = false;
         self.visible = false;
     }
 
-    /// Whether the line is on screen (used by tests).
-    #[allow(dead_code)]
-    pub fn visible(&self) -> bool {
-        self.visible
-    }
-
-    /// Paints the line, if it is due, into the current row. Returns true when
-    /// `state` changed and the state should be saved. `busy` hides it
-    /// while the app is working.
-    pub fn show(
-        &mut self,
-        ui: &mut egui::Ui,
-        state: &mut RateState,
-        store_id: &str,
-        lang: Option<&str>,
-        busy: bool,
-    ) -> bool {
-        let Some(url) = review_url(store_id) else { return false };
-        if !self.visible || busy || state.closed {
-            return false;
+    /// Call where the line would be drawn. Returns whether to draw it, and
+    /// whether `state` changed and should be saved.
+    pub fn offer(&mut self, state: &mut RateState, version: &str, store_id: &str) -> (bool, bool) {
+        if state.closed {
+            return (false, false);
         }
-        let words = words(lang);
-        let p = theme::palette(ui.ctx());
-        let mut changed = false;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            ui.label(egui::RichText::new(words.question).font(theme::small()).color(p.muted));
-            if theme::link(ui, words.action, theme::small()).clicked() {
-                open(&url);
-                changed = true;
-            }
-            if theme::link(ui, words.dismiss, theme::small()).clicked() {
-                changed = true;
-            }
-        });
-        if changed {
-            // A click on either link ends the asking for good.
-            state.closed = true;
-            self.visible = false;
+        if !self.visible && self.earned && eligible(state, version, store_id) {
+            self.visible = true;
+            state.shown_version = version.to_owned();
+            return (true, true);
         }
-        changed
+        (self.visible, false)
     }
-}
 
-/// Opens `target` (a Store link) without a console window.
-fn open(target: &str) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = std::process::Command::new("explorer.exe")
-        .arg(target)
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
-}
-
-/// The three pieces of the line.
-pub struct Words {
-    /// "Enjoying this?"
-    pub question: &'static str,
-    /// The link to the Store: "Rate it on the Store".
-    pub action: &'static str,
-    /// "Dismiss"; ends the asking for good.
-    pub dismiss: &'static str,
-}
-
-const EN: Words = Words { question: "Enjoying this?", action: "Rate it on the Store", dismiss: "Dismiss" };
-const DE: Words = Words { question: "Gefällt dir das?", action: "Im Store bewerten", dismiss: "Ausblenden" };
-const FR: Words = Words { question: "Ça vous plaît ?", action: "Donner un avis sur le Store", dismiss: "Masquer" };
-const ES: Words = Words { question: "¿Te gusta?", action: "Valóralo en la Store", dismiss: "Ocultar" };
-const IT: Words = Words { question: "Ti piace?", action: "Valutala nello Store", dismiss: "Nascondi" };
-const PT: Words = Words { question: "Está gostando?", action: "Avalie na Store", dismiss: "Ocultar" };
-const NL: Words = Words { question: "Bevalt het?", action: "Beoordeel in de Store", dismiss: "Verbergen" };
-const PL: Words = Words { question: "Podoba Ci się?", action: "Oceń w Sklepie", dismiss: "Ukryj" };
-const TR: Words = Words { question: "Beğendiniz mi?", action: "Store'da değerlendirin", dismiss: "Gizle" };
-const RU: Words = Words { question: "Нравится?", action: "Оставить отзыв в Store", dismiss: "Скрыть" };
-const JA: Words = Words { question: "気に入りましたか？", action: "Storeでレビューする", dismiss: "閉じる" };
-const KO: Words = Words { question: "마음에 드시나요?", action: "스토어에서 리뷰 남기기", dismiss: "닫기" };
-const ZH_HANS: Words = Words { question: "用得还满意吗？", action: "在应用商店中评价", dismiss: "关闭" };
-const ZH_HANT: Words = Words { question: "使用還滿意嗎？", action: "在 Store 中評價", dismiss: "關閉" };
-
-/// The words for a language code or Windows locale name; `None` follows
-/// Windows. Unknown languages get English.
-pub fn words(lang: Option<&str>) -> &'static Words {
-    match lang {
-        Some(code) => for_locale(code),
-        None => for_locale(&browser_picker_core::lang::system_locale()),
-    }
-}
-
-/// Maps `de`, `pt-BR`, `zh-Hant-TW` and the like.
-pub fn for_locale(locale: &str) -> &'static Words {
-    let lower = locale.to_ascii_lowercase();
-    let mut parts = lower.split(['-', '_']);
-    let language = parts.next().unwrap_or("");
-    let rest: Vec<&str> = parts.collect();
-    match language {
-        "de" => &DE,
-        "fr" => &FR,
-        "es" => &ES,
-        "it" => &IT,
-        "pt" => &PT,
-        "nl" => &NL,
-        "pl" => &PL,
-        "tr" => &TR,
-        "ru" => &RU,
-        "ja" => &JA,
-        "ko" => &KO,
-        "zh" if rest.iter().any(|p| ["hant", "tw", "hk", "mo"].contains(p)) => &ZH_HANT,
-        "zh" => &ZH_HANS,
-        _ => &EN,
+    /// Clicked or dismissed: never ask again.
+    pub fn close(&mut self, state: &mut RateState) {
+        state.closed = true;
+        self.visible = false;
     }
 }
 
@@ -191,6 +87,13 @@ mod tests {
     use super::*;
 
     const ID: &str = "9NBLGGH4NNS1";
+
+    /// One session: a good moment, then a look at where the line goes.
+    fn session(state: &mut RateState, version: &str) -> bool {
+        let mut prompt = RatePrompt::default();
+        prompt.good_moment(state, ID);
+        prompt.offer(state, version, ID).0
+    }
 
     fn ready() -> RateState {
         RateState { good_sessions: MIN_GOOD_SESSIONS - 1, ..Default::default() }
@@ -202,102 +105,45 @@ mod tests {
         assert_eq!(review_url("9NBLGGH4NNS"), None);
         assert_eq!(review_url("9N-LGGH4NNS1"), None);
         assert!(review_url("XP99D661MJWKBX").is_some());
-        assert_eq!(
-            review_url(ID).as_deref(),
-            Some("ms-windows-store://review/?ProductId=9NBLGGH4NNS1")
-        );
+        assert_eq!(review_url(ID).as_deref(), Some("ms-windows-store://review/?ProductId=9NBLGGH4NNS1"));
         let mut state = ready();
         let mut prompt = RatePrompt::default();
-        assert!(!prompt.good_moment(&mut state, "1.0.0", ""));
-        assert!(!prompt.visible());
+        assert!(!prompt.good_moment(&mut state, ""));
         assert_eq!(state.good_sessions, MIN_GOOD_SESSIONS - 1);
     }
 
     #[test]
-    fn not_in_the_first_sessions() {
+    fn not_in_the_first_sessions_and_once_per_session() {
         let mut state = RateState::default();
-        for session in 1..MIN_GOOD_SESSIONS {
-            let mut prompt = RatePrompt::default();
-            prompt.good_moment(&mut state, "1.0.0", ID);
-            assert!(!prompt.visible(), "session {session} must stay quiet");
+        for n in 1..MIN_GOOD_SESSIONS {
+            assert!(!session(&mut state, "1.0.0"), "session {n} must stay quiet");
         }
-        let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "1.0.0", ID);
-        assert!(prompt.visible());
-        assert_eq!(state.good_sessions, MIN_GOOD_SESSIONS);
+        assert!(session(&mut state, "1.0.0"));
         assert_eq!(state.shown_version, "1.0.0");
-    }
-
-    #[test]
-    fn a_session_counts_once() {
-        let mut state = RateState::default();
         let mut prompt = RatePrompt::default();
-        for _ in 0..10 {
-            prompt.good_moment(&mut state, "1.0.0", ID);
-        }
-        assert_eq!(state.good_sessions, 1);
-        assert!(!prompt.visible());
+        let before = state.good_sessions;
+        prompt.good_moment(&mut state, ID);
+        prompt.good_moment(&mut state, ID);
+        assert_eq!(state.good_sessions, before + 1);
     }
 
     #[test]
-    fn once_per_version() {
+    fn once_per_version_and_never_once_closed() {
         let mut state = ready();
-        let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "1.0.0", ID);
-        assert!(prompt.visible());
-        // Next run, same version, not answered: stays quiet.
-        let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "1.0.0", ID);
-        assert!(!prompt.visible());
-        // A new version may ask once more.
-        let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "1.1.0", ID);
-        assert!(prompt.visible());
-    }
-
-    #[test]
-    fn never_again_once_closed() {
-        let mut state = ready();
+        assert!(session(&mut state, "1.0.0"));
+        assert!(!session(&mut state, "1.0.0"));
+        assert!(session(&mut state, "1.1.0"));
         state.closed = true;
-        let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "9.9.9", ID);
-        assert!(!prompt.visible());
+        assert!(!session(&mut state, "9.9.9"));
     }
 
     #[test]
-    fn an_error_takes_it_away() {
-        let mut state = ready();
+    fn nothing_without_a_good_moment_or_after_an_error() {
+        let mut state = RateState { good_sessions: MIN_GOOD_SESSIONS, ..Default::default() };
         let mut prompt = RatePrompt::default();
-        prompt.good_moment(&mut state, "1.0.0", ID);
-        assert!(prompt.visible());
+        assert_eq!(prompt.offer(&mut state, "1.0.0", ID), (false, false));
+        prompt.good_moment(&mut state, ID);
         prompt.bad_moment();
-        assert!(!prompt.visible());
-        // The same session's next good moment does not bring it back: the
-        // version is already marked as shown.
-        prompt.good_moment(&mut state, "1.0.0", ID);
-        assert!(!prompt.visible());
-    }
-
-    #[test]
-    fn old_settings_files_load() {
-        let state: RateState = serde_json::from_str("{}").unwrap();
-        assert_eq!(state, RateState::default());
-    }
-
-    #[test]
-    fn all_fourteen_languages_have_words() {
-        let codes = [
-            "en", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "tr", "ru", "ja", "ko", "zh-Hans", "zh-Hant",
-        ];
-        let mut seen = std::collections::HashSet::new();
-        for code in codes {
-            let w = for_locale(code);
-            assert!(!w.question.is_empty() && !w.action.is_empty() && !w.dismiss.is_empty());
-            seen.insert(w.action);
-        }
-        assert_eq!(seen.len(), 14, "every language has its own wording");
-        assert_eq!(for_locale("zh-TW").action, for_locale("zh-Hant").action);
-        assert_eq!(for_locale("zh-CN").action, for_locale("zh-Hans").action);
-        assert_eq!(for_locale("sv").action, EN.action);
+        assert_eq!(prompt.offer(&mut state, "1.0.0", ID), (false, false));
     }
 }

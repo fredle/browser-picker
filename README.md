@@ -24,9 +24,10 @@ browser_picker.exe --register     silent --install
 browser_picker.exe --unregister   silent --uninstall
 ```
 
-In the picker: `1`–`9` pick a profile, `Esc` cancels, **right-click a profile**
-to make it the default for that domain, and *Manage defaults…* opens the rules
-manager.
+In the picker: `1`–`9` pick a profile and `Esc` cancels. The settings app has
+three tabs: *Rules* (paste a link or type a site; the first matching rule wins;
+test a link), *Browsers* (show, hide and order what the picker offers; add your
+own programs) and *General*.
 
 **Hold `Shift` while clicking a link** to ignore your saved rules and get the
 picker anyway. Keep it held until the window appears (~250 ms): the modifier is
@@ -41,10 +42,8 @@ request. The original link is always the one opened, so the mail filter still
 checks it. For links that hide the destination, a checkbox in the settings
 (off by default) asks the filter's server, which registers as a click.
 
-**Editing a rule:** *Edit* on any row loads it into the form; *Save* replaces it
-**in place**. That matters because rules match first-to-last, so the delete-and-
-retype it replaces would silently promote the rule to top priority. Editing also
-absorbs a collision if you rename a rule onto an existing pattern.
+**Editing a rule:** *Edit* changes it on its row, **in place**: rules match
+first to last, so an edit keeps its priority.
 
 Diagnostics (GUI subsystem, so redirect stdout to see them):
 
@@ -55,24 +54,12 @@ browser_picker.exe --check <URL> > out.txt    which rule matches, and every disc
 
 ## Default browser detection
 
-The manage screen reports one of four states, read from
-`HKCU\...\Shell\Associations\UrlAssociations\{http,https}\UserChoiceLatest\ProgId`
-(Windows 11 2025+; the legacy `UserChoice` key can stay stale for a long time,
-so it is only the fallback on older Windows) — the key
-Windows actually consults on a link click:
-
-- **Default** — holds both http and https.
-- **Only partly set** — holds one scheme but not the other, so links split
-  between browsers.
-- **Another browser is default** — names the browser that currently holds it.
-- **Not registered** — Windows doesn't list Browser Picker yet, so it can't be
-  chosen. Offers a *Register now* button.
-
-When it isn't the default, the screen shows the manual steps and a button that
-opens Windows' Default Apps page (deep-linked to our entry on Windows 11 22H2+).
-Windows deliberately allows no programmatic way to seize the default browser, so
-the last step is always the user's. The screen re-reads the registry every
-600 ms, so it updates itself when they come back from Settings.
+Read from `HKCU\...\Shell\Associations\UrlAssociations\{http,https}\UserChoiceLatest\ProgId`
+(Windows 11 2025+; the legacy `UserChoice` key can stay stale, so it is only the
+fallback). Until Browser Picker holds both, the settings app opens on a setup
+page with one button for Windows' default apps page, and looks once a second
+until it is done. Windows allows no programmatic way to set the default, so the
+last step is always the user's.
 
 ## Build
 
@@ -103,7 +90,8 @@ uninstall entry. Both programs are packed; `browser_picker.exe` is the main one.
 Velopack also gives installed builds self-update. `browser_picker.exe` answers
 Velopack's install/update/uninstall hooks itself (`crates/picker/src/route.rs`)
 to keep the Windows browser registration right; the settings app checks the
-feed and offers an *Update & restart* button (`crates/settings/src/update.rs`).
+feed and offers an *Update & restart* button (`crates/settings/src/updates.rs`);
+`browser_picker_settings.exe --check-updates` only notes a newer version.
 A `cargo build` binary has no installed app for it to find, so the check just
 finds nothing.
 

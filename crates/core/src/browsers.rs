@@ -222,6 +222,12 @@ impl Known {
     }
 }
 
+/// The product name of a browser id we know, for naming one that has been
+/// uninstalled. `None` for custom and registry-only entries.
+pub fn name_of(id: &str) -> Option<&'static str> {
+    known(id).map(|k| k.name)
+}
+
 /// Which known browser a program found in the registry is.
 fn identify(exe: &Path, name: &str) -> Option<&'static Known> {
     let path = exe.to_string_lossy().to_lowercase();

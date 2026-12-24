@@ -113,13 +113,24 @@ If the window closes between two clicks, the next process becomes the popup.
 
 ## The settings app
 
-Arguments: none, `--first-run` (straight after install), `--rule <url>` (start with a rule for this link). Today's `ui.rs` is
-the old screen on the new core, to be replaced. The popup screen and its avatar drawing are gone from it; `avatar.rs` stays.
+Arguments: none, `--first-run` (straight after install), `--rule <url>` (the Rules tab with this typed in),
+`--check-updates` (no window: note a newer version in `state.json` or clear it, then exit; never installs).
 
-- `update.rs` is the only place updates are applied. `VelopackApp` runs with auto-apply off. Put the version found in
-  `state.update_available` so the popup can mention it.
+| Path in `crates/settings/src` | What it holds |
+|---|---|
+| `model/` | Data loaded from disk, every change to it, and rules in words. No drawing; tested. |
+| `ui/` | One file per page (`setup`, `rules`, `browsers`, `general`), shared widgets, and `tests.rs` (egui_kittest). |
+| `system.rs` | Everything that reaches outside the data: registration, other programs, the file dialog, updates. Faked in tests. |
+| `instance.rs` | One window: a second start hands over its `--rule` and ends. Named after the data folder. |
+| `updates.rs` | The only place updates are applied. `VelopackApp` runs with auto-apply off. |
+
+- Nothing is read while drawing. `Data` loads once, again when the window gets focus, and after each change.
+  The window redraws only on input; the setup page also looks once a second until the default is set.
+- Setup shows on `--first-run`, or whenever not the default browser (not with `--rule`).
+- A custom browser renamed here takes its rules, its place and its visibility with it.
 - After an update Velopack restarts `browser_picker.exe` with no arguments, which opens the settings app again.
 - wgpu is limited to DX12 (AMD's OpenGL driver crashed at start) and the low-power adapter; accesskit is on.
+- `BROWSER_PICKER_THEME=dark|light` overrides Windows' theme, for test runs.
 
 ## Velopack
 
