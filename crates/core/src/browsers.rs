@@ -438,6 +438,16 @@ impl Catalog {
     }
 }
 
+/// A name for what a target opens when it is not in the catalog any more:
+/// the browser's, or the custom entry's own.
+pub fn name_of(target: &Target) -> String {
+    match (known(&target.browser), &target.dir) {
+        (Some(k), _) => k.name.to_owned(),
+        (None, Some(name)) if target.browser == CUSTOM => name.clone(),
+        _ => target.browser.strip_prefix(REGISTERED).unwrap_or(&target.browser).to_owned(),
+    }
+}
+
 /// Sorts choices the way the user arranged them.
 pub fn sort(choices: &mut [Choice], settings: &Settings) {
     // Stable, so anything not arranged keeps its place after the rest.

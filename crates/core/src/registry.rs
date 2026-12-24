@@ -57,6 +57,16 @@ impl Windows {
         (ok == ERROR_SUCCESS).then_some(Key(key))
     }
 
+    /// A number (REG_DWORD), for Windows' own settings such as the theme.
+    pub fn number(&self, hive: Hive, path: &str, name: &str) -> Option<u32> {
+        let key = self.open(hive, path)?;
+        let (mut kind, mut bytes, mut len) = (REG_VALUE_TYPE::default(), [0u8; 4], 4u32);
+        let ok = unsafe {
+            RegQueryValueExW(key.0, &HSTRING::from(name), None, Some(&mut kind), Some(bytes.as_mut_ptr()), Some(&mut len))
+        };
+        (ok == ERROR_SUCCESS && kind == REG_DWORD && len == 4).then(|| u32::from_le_bytes(bytes))
+    }
+
     /// Creates `path` under the current user if needed and sets string values.
     pub fn write(&self, path: &str, values: &[(&str, &str)]) -> Result<()> {
         let (root, path, _) = self.locate(Hive::User, path);

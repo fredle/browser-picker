@@ -147,7 +147,7 @@ fn normal(kind: &Kind, pattern: &str) -> String {
 }
 
 /// A site pattern as it is compared: the bare host, without `www.`.
-fn site_of(pattern: &str) -> String {
+pub fn site_of(pattern: &str) -> String {
     let pattern = pattern.trim();
     if pattern.parse::<std::net::Ipv6Addr>().is_ok() {
         return pattern.to_lowercase();

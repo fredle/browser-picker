@@ -1,6 +1,18 @@
 /// DLLs the program may use but a link with a rule does not: loaded on first
 /// use instead of at every start.
-const ON_FIRST_USE: &[&str] = &["advapi32.dll", "normaliz.dll", "oleaut32.dll", "shell32.dll", "winhttp.dll"];
+const ON_FIRST_USE: &[&str] = &[
+    "advapi32.dll",
+    "combase.dll",
+    "dwmapi.dll",
+    "gdi32.dll",
+    "imm32.dll",
+    "normaliz.dll",
+    "ole32.dll",
+    "oleaut32.dll",
+    "shell32.dll",
+    "uiautomationcore.dll",
+    "winhttp.dll",
+];
 
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {

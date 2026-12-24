@@ -5,7 +5,7 @@ use crate::link::Link;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{
-    CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION, STARTUPINFOW,
+    CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTUPINFOW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -131,12 +131,21 @@ fn start_batch(o: &Opener, link: &Link) -> Result<(), LaunchError> {
 
 /// Starts `exe` on its own: no console, no inherited handles, not tied to us.
 pub fn start(exe: &Path, args: &str) -> Result<(), LaunchError> {
+    start_as(exe, args, false)
+}
+
+/// `hidden` asks the program not to show its first window.
+fn start_as(exe: &Path, args: &str, hidden: bool) -> Result<(), LaunchError> {
     if !exe.is_file() {
         return Err(LaunchError::NotFound(exe.into()));
     }
     let command = format!("\"{}\" {args}", exe.display());
     let mut command: Vec<u16> = command.encode_utf16().chain([0]).collect();
-    let startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let mut startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    if hidden {
+        // wShowWindow is 0 by default, which is SW_HIDE.
+        startup.dwFlags = STARTF_USESHOWWINDOW;
+    }
     let mut process = PROCESS_INFORMATION::default();
     unsafe {
         CreateProcessW(
@@ -176,6 +185,12 @@ pub fn open_settings(args: &[&str]) -> Result<(), LaunchError> {
         line.quoted(a);
     }
     start(&sibling(SETTINGS_EXE), &line.0)
+}
+
+/// Has the settings app look for an update, without a window. It notes what it
+/// finds in `State::update_available` and ends; it installs nothing.
+pub fn check_for_updates() -> Result<(), LaunchError> {
+    start_as(&sibling(SETTINGS_EXE), "--check-updates", true)
 }
 
 #[cfg(test)]
