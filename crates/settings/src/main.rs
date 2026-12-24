@@ -10,6 +10,7 @@
 #![windows_subsystem = "windows"]
 
 mod avatar;
+mod feed;
 #[allow(dead_code)] // factory-owned: kept as it comes
 mod feedback;
 mod fonts;

@@ -5,16 +5,16 @@
 //! id or install root for `UpdateManager` to find, so checking fails without
 //! touching the network.
 
+use crate::feed::Feed;
 use browser_picker_core::store::Store;
 use std::sync::mpsc;
 use std::time::Duration;
-use velopack::sources::HttpSource;
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, VelopackApp};
 
 /// The update feed: the release workflow copies each release here (R2, no
 /// egress charge).
 const FEED_URL: &str = "https://dl.highbough.org/browser-picker/updates";
-/// Velopack sets no time limit of its own.
+/// How long a check may keep anyone waiting.
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// Velopack's own start-up work for this program. Nothing is applied here.
@@ -25,7 +25,7 @@ pub fn start() {
 }
 
 fn manager() -> Result<UpdateManager, String> {
-    UpdateManager::new(HttpSource::new(FEED_URL), None, None).map_err(|e| e.to_string())
+    UpdateManager::new(Feed::new(FEED_URL), None, None).map_err(|e| e.to_string())
 }
 
 /// The running version: Velopack's install manifest when there is one (no

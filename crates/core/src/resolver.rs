@@ -87,7 +87,7 @@ fn resolve(url: &str) -> Option<String> {
 
 /// Follows redirects while they stay on filter hosts. `ask` makes one request
 /// and returns where it redirects to.
-fn follow(url: &str, ask: impl Fn(&str, Duration) -> Option<String>) -> Option<String> {
+fn follow(url: &str, ask: impl Fn(&Link, Duration) -> Option<String>) -> Option<String> {
     let started = Instant::now();
     let mut current = Link::parse(url).ok()?;
     for _ in 0..MAX_HOPS {
@@ -102,7 +102,7 @@ fn follow(url: &str, ask: impl Fn(&str, Duration) -> Option<String>) -> Option<S
             continue;
         }
         let left = TOTAL.checked_sub(started.elapsed())?;
-        match ask(current.url(), left.min(PER_HOP)).and_then(|to| Link::parse(&to).ok()) {
+        match ask(&current, left.min(PER_HOP)).and_then(|to| Link::parse(&to).ok()) {
             Some(next) => current = next,
             None => break,
         }
@@ -126,23 +126,40 @@ impl Drop for Handle {
     }
 }
 
-/// One GET, body unread: the redirect target, if the reply is a redirect.
-fn location(url: &str, timeout: Duration) -> Option<String> {
+/// Asks where `link` redirects to, always over https: a plain-http wrapper link
+/// is upgraded for this request only.
+fn location(link: &Link, timeout: Duration) -> Option<String> {
+    let (host, port, path) = target(link)?;
+    get(&host, port, true, &path, timeout)
+}
+
+/// Where the request for `link` goes: (host, port, path and query). The host is
+/// the one the link was checked by, never a second reading of the text.
+fn target(link: &Link) -> Option<(String, u16, String)> {
+    let url = link.url();
     let secure = url.get(..6)?.eq_ignore_ascii_case("https:");
     let rest = strip_web_scheme(url)?.trim_start_matches(['/', '\\']);
     let end = rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len());
     let (authority, path) = rest.split_at(end);
+    // A port written for plain http means nothing over https.
     let port = authority
         .rsplit('@')
         .next()?
         .split_once(':')
-        .and_then(|(_, p)| p.parse().ok());
-    let port = port.unwrap_or(if secure { 443 } else { 80 });
-    let host = crate::link::ascii_host(&crate::link::host_of(url));
+        .and_then(|(_, p)| p.parse().ok())
+        .filter(|_| secure)
+        .unwrap_or(443);
+    let host = crate::link::ascii_host(link.host());
     let mut path = path.split('#').next()?.to_owned();
     if !path.starts_with('/') {
         path.insert(0, '/');
     }
+    Some((host, port, path))
+}
+
+/// One GET, body unread: the redirect target, if the reply is a redirect.
+/// `secure` is off only for the tests' local server.
+fn get(host: &str, port: u16, secure: bool, path: &str, timeout: Duration) -> Option<String> {
     let ms = timeout.as_millis() as i32;
     unsafe {
         let session = Handle::new(WinHttpOpen(
@@ -218,9 +235,9 @@ mod tests {
     #[test]
     fn follows_only_filter_hosts() {
         let asked = RefCell::new(Vec::new());
-        let ask = |url: &str, _: Duration| {
-            asked.borrow_mut().push(url.to_owned());
-            Some(match url {
+        let ask = |link: &Link, _: Duration| {
+            asked.borrow_mut().push(link.url().to_owned());
+            Some(match link.url() {
                 M => "https://security.mimecastprotect.com/next".to_owned(),
                 _ => "https://work.example/page".to_owned(),
             })
@@ -238,7 +255,7 @@ mod tests {
         assert_eq!(follow(M, |_, _| Some("file:///c:/x".into())), None);
         // Round and round: the hop limit ends it.
         let count = RefCell::new(0);
-        let ask = |_: &str, _: Duration| {
+        let ask = |_: &Link, _: Duration| {
             *count.borrow_mut() += 1;
             Some(format!("https://a.mimecastprotect.com/{}", count.borrow()))
         };
@@ -261,8 +278,59 @@ mod tests {
             c.write_all(b"HTTP/1.1 302 Found\r\nLocation: https://work.example/a?b=1\r\nContent-Length: 0\r\n\r\n").unwrap();
             String::from_utf8_lossy(&buf[..n]).into_owned()
         });
-        let to = location(&format!("http://127.0.0.1:{port}/s/abc?x=1#frag"), PER_HOP);
+        let link = Link::parse(&format!("http://127.0.0.1:{port}/s/abc?x=1#frag")).unwrap();
+        let (host, _, path) = target(&link).unwrap();
+        let to = get(&host, port, false, &path, PER_HOP);
         assert_eq!(to.as_deref(), Some("https://work.example/a?b=1"));
         assert!(seen.join().unwrap().starts_with("GET /s/abc?x=1 HTTP/1.1"));
+    }
+
+    #[test]
+    fn a_plain_http_link_is_asked_over_https() {
+        use std::io::Read;
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let seen = std::thread::spawn(move || {
+            let (mut c, _) = server.accept().unwrap();
+            let mut first = [0u8; 1];
+            c.read_exact(&mut first).unwrap();
+            first[0]
+        });
+        let link = Link::parse(&format!("http://127.0.0.1:{port}/s/abc")).unwrap();
+        let (host, to, path) = target(&link).unwrap();
+        assert_eq!((host.as_str(), to, path.as_str()), ("127.0.0.1", 443, "/s/abc"));
+        // The same request on the test's port: what arrives is a TLS handshake.
+        assert_eq!(get(&host, port, true, &path, PER_HOP), None);
+        assert_eq!(seen.join().unwrap(), 0x16);
+    }
+
+    #[test]
+    fn asks_the_host_that_was_checked() {
+        // Read a second time as "has a `://`", this would name other.example.
+        let odd = "https:url.uk.m.mimecastprotect.com/s/abc?u=://other.example";
+        let link = Link::parse(odd).unwrap();
+        let (host, port, path) = target(&link).unwrap();
+        assert_eq!(host, "url.uk.m.mimecastprotect.com");
+        assert_eq!((port, path.as_str()), (443, "/s/abc?u=://other.example"));
+    }
+
+    #[test]
+    fn a_redirect_off_the_list_is_never_asked() {
+        for to in [
+            "https://evil.example/x",
+            "http://evilmimecastprotect.com/x",
+            "https://mimecastprotect.com.evil.example/x",
+            "https://a.mimecastprotect.com@evil.example/x",
+            "https://evil.example\\@a.mimecastprotect.com/x",
+            "https:evil.example/x?u=://a.mimecastprotect.com",
+        ] {
+            let asked = RefCell::new(Vec::new());
+            let found = follow(M, |link, _| {
+                asked.borrow_mut().push(link.url().to_owned());
+                Some(to.to_owned())
+            });
+            assert_eq!(*asked.borrow(), [M], "{to}");
+            assert_eq!(found.as_deref(), Some(to));
+        }
     }
 }

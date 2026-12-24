@@ -16,12 +16,20 @@ rarely used DLLs only on first use (`crates/picker/build.rs`); add any DLL the r
 `picker/main.rs::open`: sample Shift, `Store::open`, `decide::open_or_ask`.
 
 1. `Link::parse` accepts http(s) only; nothing else can reach a browser, because `launch` takes a `Link`.
-2. If the link is wrapped and carries its destination, it is decoded offline (always on). Rules are tried on the
+2. If the link is wrapped and carries its destination, it is decoded offline (always on; `google.` only with one of
+   the fixed list of Google's own endings in `wrapped.rs`). Rules are tried on the
    destination first, then on the link as clicked. **The clicked link is always what is launched.**
 3. First matching rule wins. `browsers::resolve` probes only the browser that rule names.
 4. Otherwise a `decide::Request { link, why }` goes to the popup. `why` is `NoRule`, `Bypassed` (Shift),
    `TargetMissing` (the rule's browser or profile is gone) or `LaunchFailed`: tell the user about the last two.
 5. If the popup cannot be shown, `decide::open_anywhere` opens the link in the first browser that works.
+
+## The network resolver
+
+Off unless the user turns it on (`core::resolver`). It asks only hosts on the filter list in `wrapped.rs`, and connects to
+the host `Link::parse` checked, never a second reading of the text. Its own request is always https, also for a plain-http
+wrapper link; the link the user opens stays exactly as clicked. It follows redirects by hand and stops as soon as one
+leaves the list.
 
 ## Data files
 
@@ -134,11 +142,16 @@ Arguments: none, `--first-run` (straight after install), `--rule <url>` (the Rul
 | `system.rs` | Everything that reaches outside the data: registration, other programs, the file dialog, updates. Faked in tests. |
 | `instance.rs` | One window: a second start hands over its `--rule` and ends. Named after the data folder. |
 | `updates.rs` | The only place updates are applied. `VelopackApp` runs with auto-apply off. |
+| `feed.rs` | Velopack's `UpdateSource`: fetches `releases.<channel>.json` and packages. |
 
 - Nothing is read while drawing. `Data` loads once, again when the window gets focus, and after each change.
   The window redraws only on input; the setup page also looks once a second until the default is set.
 - Setup shows on `--first-run`, or whenever not the default browser (not with `--rule`).
 - A custom browser renamed here takes its rules, its place and its visibility with it.
+- **The update check sends no identifier.** Never use velopack's `HttpSource`: it adds the version, app id and a random
+  per-install `stagingId` as a query. `feed.rs` asks for the file alone (https only, `User-Agent: Browser Picker`);
+  velopack still checks the hashes. So staged roll-outs are not available. It needs velopack's `public-utils` feature,
+  only to name the trait's types.
 - After an update Velopack restarts `browser_picker.exe` with no arguments, which opens the settings app again.
 - wgpu is limited to DX12 (AMD's OpenGL driver crashed at start) and the low-power adapter; accesskit is on.
 - `BROWSER_PICKER_THEME=dark|light` overrides Windows' theme, for test runs.

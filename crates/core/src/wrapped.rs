@@ -116,14 +116,28 @@ fn web(url: &str, host_only: bool) -> Option<Destination> {
     })
 }
 
+/// The endings of Google's own domains: `google.<xx>` or `google.com`,
+/// `google.com.<xx>`, `google.co.<xx>`. A shape test would also take google.xyz.
+const GOOGLE: &str = "com cat ad ae al am as at az ba be bf bg bi bj bs bt by ca cd cf cg ch ci \
+    cl cm cn cv cz de dj dk dm dz ee es fi fm fr ga ge gg gl gm gr gy hn hr ht hu ie im iq is it \
+    je jo kg ki kz la li lk lt lu lv md me mg mk ml mn mu mv mw ne nl no nr nu pl pn ps pt ro rs \
+    ru rw sc se sh si sk sm sn so sr st td tg tl tm tn to tt vu ws";
+const GOOGLE_COM: &str = "af ag ai ar au bd bh bn bo br bz co cu cy do ec eg et fj gh gi gt hk jm kh \
+    kw lb ly mm mt mx my na ng ni np om pa pe pg ph pk pr py qa sa sb sg sl sv tj tr tw ua uy vc \
+    vn";
+const GOOGLE_CO: &str = "ao bw ck cr id il in jp ke kr ls ma mz nz th tz ug uk uz ve vi za zm zw";
+
 fn google(host: &str) -> bool {
     let host = host.strip_prefix("www.").unwrap_or(host);
-    // google.com, google.de, google.co.uk, google.com.au
-    host.strip_prefix("google.").is_some_and(|tld| {
-        tld.len() <= 6
-            && tld
-                .split('.')
-                .all(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
+    host.strip_prefix("google.").is_some_and(|end| {
+        let (list, end) = if let Some(cc) = end.strip_prefix("com.") {
+            (GOOGLE_COM, cc)
+        } else if let Some(cc) = end.strip_prefix("co.") {
+            (GOOGLE_CO, cc)
+        } else {
+            (GOOGLE, end)
+        };
+        list.split_ascii_whitespace().any(|known| known == end)
     })
 }
 
@@ -329,6 +343,23 @@ mod tests {
             "https://google.evil.com/url?q=https://x.com",
         ] {
             assert_eq!(dest(plain), None, "{plain}");
+        }
+    }
+
+    #[test]
+    fn only_googles_own_endings() {
+        let via = |host: &str| dest(&format!("https://{host}/url?q=https://example.com/"));
+        for host in [
+            "google.com", "www.google.de", "google.co.uk", "google.com.au", "google.co.jp",
+            "google.cat", "google.com.vn",
+        ] {
+            assert!(via(host).is_some(), "{host}");
+        }
+        for host in [
+            "google.xyz", "google.top", "www.google.xyz", "google.com.xyz", "google.co.top",
+            "google.app", "google.dev", "google.de.com", "google.",
+        ] {
+            assert_eq!(via(host), None, "{host}");
         }
     }
 

@@ -12,7 +12,8 @@ raw-window-handle = "0.6"
 serde_json.workspace = true
 ureq = { version = "2.10", default-features = false, features = ["native-tls"] }
 native-tls = "0.2"
-velopack = "1.2"
+# `public-utils`: only so that `feed.rs` can name the types of `UpdateSource`.
+velopack = { version = "1.2", features = ["public-utils"] }
 
 [dependencies.windows]
 workspace = true
