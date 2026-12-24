@@ -413,3 +413,19 @@ fn a_second_start_hands_over_its_rule() {
     h.run_steps(4);
     assert_eq!((h.state().page, h.state().rules.input.as_str()), (Page::Main, "https://news.test/x"));
 }
+
+#[test]
+fn rules_can_be_dragged_into_a_new_order() {
+    let dir = machine("ui-drag");
+    with_rules(&dir, &["a.com", "b.com", "c.com"]);
+    let mut h = open(&dir, &Fake::new(Status::Default));
+    let handles: Vec<egui::Pos2> = h.query_all_by_label("\u{2261}").map(|n| n.rect().center()).collect();
+    let (from, to) = (handles[0], handles[2] + egui::vec2(0.0, 12.0));
+    h.drag_at(from);
+    h.run_steps(2);
+    h.hover_at(to);
+    h.run_steps(2);
+    h.drop_at(to);
+    h.run_steps(4);
+    assert_eq!(rules(&dir), ["b.com", "c.com", "a.com"]);
+}
