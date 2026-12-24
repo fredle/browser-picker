@@ -49,7 +49,7 @@ impl Resolver {
         let (tx, answer) = channel();
         std::thread::Builder::new()
             .spawn(move || {
-                let _ = tx.send(resolve(&url));
+                let _ = tx.send(pretend().unwrap_or_else(|| resolve(&url)));
                 wake();
             })
             .ok()?;
@@ -64,6 +64,18 @@ impl Resolver {
             _ => Progress::Unknown,
         }
     }
+}
+
+/// Debug builds only: `BP_FAKE_ANSWER=2000|https://a.test/` answers after two
+/// seconds, so the popup's waiting can be tried without asking anyone.
+fn pretend() -> Option<Option<String>> {
+    #[cfg(debug_assertions)]
+    if let Ok(text) = std::env::var("BP_FAKE_ANSWER") {
+        let (wait, url) = text.split_once('|')?;
+        std::thread::sleep(Duration::from_millis(wait.parse().ok()?));
+        return Some((!url.is_empty()).then(|| url.to_owned()));
+    }
+    None
 }
 
 fn resolve(url: &str) -> Option<String> {

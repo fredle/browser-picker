@@ -320,7 +320,7 @@ pub fn draw(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, v
                     c.ring(b, px(4), px(1) as f32, text);
                 }
             }
-            let sign = centred(fonts, "\u{e727}", b, Tone::Text);
+            let sign = centred(fonts, "\u{ed1a}", b, Tone::Text);
             c.text(fonts, &sign, 0, if lit(Id::Private(i)) { text } else { dim });
             if ring_on(Id::Private(i)) {
                 c.ring(b, px(4), px(2) as f32, text);
