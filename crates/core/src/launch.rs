@@ -4,8 +4,12 @@ use crate::browsers::{Family, Opener};
 use crate::link::Link;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Diagnostics::Debug::{
+    SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX, SetThreadErrorMode, THREAD_ERROR_MODE,
+};
 use windows::Win32::System::Threading::{
-    CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION, STARTF_USESHOWWINDOW, STARTUPINFOW,
+    CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION,
+    STARTF_USESHOWWINDOW, STARTUPINFOW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -107,7 +111,8 @@ impl Args {
 }
 
 fn is_batch(exe: &Path) -> bool {
-    exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd"))
+    exe.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("bat") || e.eq_ignore_ascii_case("cmd"))
 }
 
 /// A custom entry may be a batch file. cmd.exe would read characters in the
@@ -126,7 +131,10 @@ fn start_batch(o: &Opener, link: &Link) -> Result<(), LaunchError> {
         .creation_flags((DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP).0)
         .spawn()
         .map(drop)
-        .map_err(|e| LaunchError::Refused { exe: o.exe.clone(), reason: e.to_string() })
+        .map_err(|e| LaunchError::Refused {
+            exe: o.exe.clone(),
+            reason: e.to_string(),
+        })
 }
 
 /// Starts `exe` on its own: no console, no inherited handles, not tied to us.
@@ -141,14 +149,26 @@ fn start_as(exe: &Path, args: &str, hidden: bool) -> Result<(), LaunchError> {
     }
     let command = format!("\"{}\" {args}", exe.display());
     let mut command: Vec<u16> = command.encode_utf16().chain([0]).collect();
-    let mut startup = STARTUPINFOW { cb: size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let mut startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        ..Default::default()
+    };
     if hidden {
         // wShowWindow is 0 by default, which is SW_HIDE.
         startup.dwFlags = STARTF_USESHOWWINDOW;
     }
     let mut process = PROCESS_INFORMATION::default();
     unsafe {
-        CreateProcessW(
+        // For some damaged programs Windows shows a message and does not come
+        // back until it is closed. We say it ourselves. Only for this thread:
+        // the browser would inherit the setting for the whole process.
+        let mut before = THREAD_ERROR_MODE::default();
+        let quiet = SetThreadErrorMode(
+            SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX,
+            Some(&mut before),
+        )
+        .is_ok();
+        let started = CreateProcessW(
             &HSTRING::from(exe.as_os_str()),
             Some(PWSTR(command.as_mut_ptr())),
             None,
@@ -159,8 +179,14 @@ fn start_as(exe: &Path, args: &str, hidden: bool) -> Result<(), LaunchError> {
             PCWSTR::null(),
             &startup,
             &mut process,
-        )
-        .map_err(|e| LaunchError::Refused { exe: exe.into(), reason: e.message() })?;
+        );
+        if quiet {
+            let _ = SetThreadErrorMode(before, None);
+        }
+        started.map_err(|e| LaunchError::Refused {
+            exe: exe.into(),
+            reason: e.message(),
+        })?;
         let _ = CloseHandle(process.hThread);
         let _ = CloseHandle(process.hProcess);
     }
@@ -174,7 +200,9 @@ pub const HANDLER_EXE: &str = "browser_picker.exe";
 
 /// Path of our other program, in the folder this one runs from.
 pub fn sibling(name: &str) -> PathBuf {
-    std::env::current_exe().unwrap_or_default().with_file_name(name)
+    std::env::current_exe()
+        .unwrap_or_default()
+        .with_file_name(name)
 }
 
 /// Opens the settings app. `args` are its own, e.g. `["--first-run"]`; see
@@ -200,7 +228,13 @@ mod tests {
 
     const URL: &str = "https://a.com/x?y=1&z=%20";
 
-    fn line(family: Family, target: Target, private: Option<&'static str>, custom: &str, profile: Option<&str>) -> String {
+    fn line(
+        family: Family,
+        target: Target,
+        private: Option<&'static str>,
+        custom: &str,
+        profile: Option<&str>,
+    ) -> String {
         let o = Opener {
             target,
             exe: "x.exe".into(),
@@ -215,22 +249,70 @@ mod tests {
     #[test]
     fn command_lines() {
         let chromium = |t, p| line(Family::Chromium, t, p, "", None);
-        assert_eq!(chromium(Target::profile("chrome", "Default"), None), format!("--profile-directory=Default {URL}"));
-        assert_eq!(chromium(Target::profile("chrome", "Profile 1"), None), format!("\"--profile-directory=Profile 1\" {URL}"));
-        assert_eq!(chromium(Target::private("edge"), Some("--inprivate")), format!("--inprivate {URL}"));
+        assert_eq!(
+            chromium(Target::profile("chrome", "Default"), None),
+            format!("--profile-directory=Default {URL}")
+        );
+        assert_eq!(
+            chromium(Target::profile("chrome", "Profile 1"), None),
+            format!("\"--profile-directory=Profile 1\" {URL}")
+        );
+        assert_eq!(
+            chromium(Target::private("edge"), Some("--inprivate")),
+            format!("--inprivate {URL}")
+        );
         assert_eq!(chromium(Target::browser("chrome"), None), URL);
-        let both = Target { private: true, ..Target::profile("chrome", "Default") };
-        assert_eq!(chromium(both, Some("--incognito")), format!("--profile-directory=Default --incognito {URL}"));
+        let both = Target {
+            private: true,
+            ..Target::profile("chrome", "Default")
+        };
+        assert_eq!(
+            chromium(both, Some("--incognito")),
+            format!("--profile-directory=Default --incognito {URL}")
+        );
 
         let fox = |p, private| line(Family::Firefox, Target::browser("firefox"), private, "", p);
         assert_eq!(fox(None, None), format!("-url {URL}"));
-        assert_eq!(fox(Some(r"C:\a b\p"), None), format!(r#"--profile "C:\a b\p" -url {URL}"#));
-        assert_eq!(fox(Some(r"C:\p"), Some("-private-window")), format!(r"--profile C:\p -private-window {URL}"));
+        assert_eq!(
+            fox(Some(r"C:\a b\p"), None),
+            format!(r#"--profile "C:\a b\p" -url {URL}"#)
+        );
+        assert_eq!(
+            fox(Some(r"C:\p"), Some("-private-window")),
+            format!(r"--profile C:\p -private-window {URL}")
+        );
 
-        assert_eq!(line(Family::Plain, Target::browser("opera"), Some("--private"), "", None), format!("--private {URL}"));
+        assert_eq!(
+            line(
+                Family::Plain,
+                Target::browser("opera"),
+                Some("--private"),
+                "",
+                None
+            ),
+            format!("--private {URL}")
+        );
         let custom = r#"  --user-data-dir="C:\chrome debug" --x "#;
-        assert_eq!(line(Family::Custom, Target::profile("custom", "n"), None, custom, None), format!("{} {URL}", custom.trim()));
-        assert_eq!(line(Family::Custom, Target::profile("custom", "n"), None, " ", None), URL);
+        assert_eq!(
+            line(
+                Family::Custom,
+                Target::profile("custom", "n"),
+                None,
+                custom,
+                None
+            ),
+            format!("{} {URL}", custom.trim())
+        );
+        assert_eq!(
+            line(
+                Family::Custom,
+                Target::profile("custom", "n"),
+                None,
+                " ",
+                None
+            ),
+            URL
+        );
     }
 
     #[test]
@@ -252,7 +334,10 @@ mod tests {
     #[test]
     fn a_batch_file_gets_the_link_and_cannot_be_tricked_by_it() {
         let t = crate::store::TestDir::new("batch");
-        let bat = t.file("my tool.bat", "@echo off\r\n>\"%~dp0out.tmp\" echo [%1] [%2]\r\nren \"%~dp0out.tmp\" out.txt\r\n");
+        let bat = t.file(
+            "my tool.bat",
+            "@echo off\r\n>\"%~dp0out.tmp\" echo [%1] [%2]\r\nren \"%~dp0out.tmp\" out.txt\r\n",
+        );
         let o = Opener {
             target: Target::profile("custom", "n"),
             exe: bat,
@@ -283,7 +368,10 @@ mod tests {
 
     #[test]
     fn failures_are_told_apart() {
-        assert!(matches!(start(Path::new(r"C:\no\such.exe"), ""), Err(LaunchError::NotFound(_))));
+        assert!(matches!(
+            start(Path::new(r"C:\no\such.exe"), ""),
+            Err(LaunchError::NotFound(_))
+        ));
         let t = crate::store::TestDir::new("launch");
         let junk = t.file("junk.exe", "not a program");
         assert!(matches!(start(&junk, ""), Err(LaunchError::Refused { .. })));

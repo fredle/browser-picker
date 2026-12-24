@@ -33,7 +33,9 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::SystemInformation::GetTickCount;
@@ -197,14 +199,27 @@ fn post(hwnd: HWND, msg: u32, w: usize) {
 }
 
 impl<'a> Shell<'a> {
-    fn new(request: &Request, store: &'a Store, roots: &'a Roots, found: Receiver<Found>) -> Shell<'a> {
-        let model = Model::new(t(), request.link.clone(), request.why.clone(), store.rules().value);
+    fn new(
+        request: &Request,
+        store: &'a Store,
+        roots: &'a Roots,
+        found: Receiver<Found>,
+    ) -> Shell<'a> {
+        let model = Model::new(
+            t(),
+            request.link.clone(),
+            request.why.clone(),
+            store.rules().value,
+        );
         let mut p = POINT::default();
         let work = unsafe {
             let _ = GetCursorPos(&mut p);
             work_area(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST))
         };
-        let scale = Scale { dpi: 96, text: text_scale() };
+        let scale = Scale {
+            dpi: 96,
+            text: text_scale(),
+        };
         let now = Instant::now();
         let fonts = Fonts::new(scale);
         let layout = layout(&model, &fonts, scale, (work.w, work.h));
@@ -229,7 +244,7 @@ impl<'a> Shell<'a> {
                 hover: None,
                 pressed: None,
                 keyboard: Keyboard::default(),
-            keyboard_since: 0,
+                keyboard_since: 0,
                 deaf_until: now,
                 faces: Vec::new(),
                 face_feed: None,
@@ -243,8 +258,8 @@ impl<'a> Shell<'a> {
                 made: Vec::new(),
                 counted: false,
                 closing: false,
-            launching: false,
-            failed: matches!(request.why, Ask::LaunchFailed { .. }),
+                launching: false,
+                failed: matches!(request.why, Ask::LaunchFailed { .. }),
                 active: false,
                 settle: now,
                 took_back: false,
@@ -260,7 +275,10 @@ impl<'a> Shell<'a> {
         let (title, at) = {
             let app = self.app.borrow();
             // Where the pointer is, so that the window has that monitor's DPI.
-            (app.model.title(), (app.pointer.0.max(app.work.x), app.pointer.1.max(app.work.y)))
+            (
+                app.model.title(),
+                (app.pointer.0.max(app.work.x), app.pointer.1.max(app.work.y)),
+            )
         };
         let hwnd = unsafe {
             let instance: HINSTANCE = GetModuleHandleW(None).map_err(|_| NotShown)?.into();
@@ -294,7 +312,13 @@ impl<'a> Shell<'a> {
         // Windows 11 rounds the corners and draws the edge.
         let rounded = unsafe {
             let corner = DWMWCP_ROUND;
-            DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corner).cast(), 4).is_ok()
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const corner).cast(),
+                4,
+            )
+            .is_ok()
         };
         let mut app = self.app.borrow_mut();
         app.outline = !rounded || app.palette.contrast;
@@ -305,7 +329,12 @@ impl<'a> Shell<'a> {
 
     /// The first time on screen, with the browsers if they were found quickly.
     fn appear(&self) {
-        let found = self.app.borrow().found.as_ref().and_then(|f| f.recv_timeout(PATIENCE).ok());
+        let found = self
+            .app
+            .borrow()
+            .found
+            .as_ref()
+            .and_then(|f| f.recv_timeout(PATIENCE).ok());
         if let Some(found) = found {
             self.take(found);
         }
@@ -341,8 +370,16 @@ impl<'a> Shell<'a> {
         app.last_used = found.state.last_used;
         app.settings = found.settings;
         app.model.is_default = found.is_default;
-        app.model.update = found.state.update_available.is_some_and(|v| newer(&v, browser_picker_core::VERSION));
-        let App { model, settings, last_used, .. } = &mut *app;
+        app.model.update = found
+            .state
+            .update_available
+            .is_some_and(|v| newer(&v, browser_picker_core::VERSION));
+        let App {
+            model,
+            settings,
+            last_used,
+            ..
+        } = &mut *app;
         model.set_catalog(found.catalog, settings, last_used.as_ref());
         app.faces = vec![Face::default(); app.model.rows.len()];
         app.reveal();
@@ -358,7 +395,15 @@ impl<'a> Shell<'a> {
         };
         unsafe {
             let _ = SetWindowTextW(hwnd, &HSTRING::from(title));
-            let _ = SetWindowPos(hwnd, None, at.0, at.1, size.0, size.1, SWP_NOZORDER | SWP_NOACTIVATE);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                at.0,
+                at.1,
+                size.0,
+                size.1,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
         }
         self.redraw();
     }
@@ -369,7 +414,9 @@ impl<'a> Shell<'a> {
         }
         let published = {
             let app = self.app.borrow();
-            app.uia.clone().map(|u| (u, Snapshot::of(&app.model, &app.layout, app.scroll)))
+            app.uia
+                .clone()
+                .map(|u| (u, Snapshot::of(&app.model, &app.layout, app.scroll)))
         };
         if let Some((uia, snapshot)) = published {
             uia.publish(snapshot);
@@ -391,7 +438,14 @@ impl<'a> Shell<'a> {
                         faces: &app.faces,
                         outline: app.outline,
                     };
-                    draw(&mut canvas, &app.fonts, &app.palette, &app.model, &app.layout, &view);
+                    draw(
+                        &mut canvas,
+                        &app.fonts,
+                        &app.palette,
+                        &app.model,
+                        &app.layout,
+                        &view,
+                    );
                     let _ = BitBlt(dc, 0, 0, w, h, Some(canvas.dc), 0, 0, SRCCOPY);
                 }
             }
@@ -410,7 +464,10 @@ impl<'a> Shell<'a> {
                 return;
             }
             // A mouse event that does nothing makes us the last to get input.
-            let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+            let nothing = INPUT {
+                r#type: INPUT_MOUSE,
+                ..Default::default()
+            };
             SendInput(&[nothing], size_of::<INPUT>() as i32);
             if SetForegroundWindow(hwnd).as_bool() && GetForegroundWindow() == hwnd {
                 return;
@@ -431,7 +488,9 @@ impl<'a> Shell<'a> {
         let hwnd = self.hwnd.get();
         let mut back = false;
         {
-            let Ok(mut app) = self.app.try_borrow_mut() else { return };
+            let Ok(mut app) = self.app.try_borrow_mut() else {
+                return;
+            };
             let was = std::mem::replace(&mut app.active, active);
             if active {
                 app.keyboard_since = unsafe { GetTickCount() };
@@ -451,9 +510,20 @@ impl<'a> Shell<'a> {
         if back {
             // Rules or browsers may be different now.
             unsafe {
-                let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
             }
-            self.app.borrow_mut().model.set_rules(self.store.rules().value);
+            self.app
+                .borrow_mut()
+                .model
+                .set_rules(self.store.rules().value);
             self.take(look(self.store, self.roots));
             self.arrange();
             self.load_faces();
@@ -486,9 +556,18 @@ impl<'a> Shell<'a> {
             let r = &app.model.rows[row];
             let target = app.model.target(row, private);
             let opener = app.model.catalog().and_then(|c| c.opener(&target));
-            (app.model.link.clone(), target, opener, r.choice.exe.clone(), r.choice.label())
+            (
+                app.model.link.clone(),
+                target,
+                opener,
+                r.choice.exe.clone(),
+                r.choice.label(),
+            )
         };
-        match opener.ok_or(LaunchError::NotFound(exe)).and_then(|o| self.launch(&o, &link)) {
+        match opener
+            .ok_or(LaunchError::NotFound(exe))
+            .and_then(|o| self.launch(&o, &link))
+        {
             Ok(()) => self.opened(target),
             Err(e) => {
                 self.app.borrow_mut().model.open_failed(name, e);
@@ -562,7 +641,10 @@ impl<'a> Shell<'a> {
                 Decision::Open { opener, by } if self.app.borrow().made.contains(&by.rule) => {
                     match self.launch(&opener, &link) {
                         Ok(()) => continue,
-                        Err(error) => Ask::LaunchFailed { rule: by.rule, error },
+                        Err(error) => Ask::LaunchFailed {
+                            rule: by.rule,
+                            error,
+                        },
                     }
                 }
                 Decision::Open { .. } => Ask::Bypassed,
@@ -571,7 +653,9 @@ impl<'a> Shell<'a> {
             let now = Instant::now();
             let more = app.queue.len();
             app.failed = matches!(why, Ask::LaunchFailed { .. });
-            let App { model, last_used, .. } = &mut *app;
+            let App {
+                model, last_used, ..
+            } = &mut *app;
             model.next(link, why, rules, last_used.as_ref());
             model.more = more;
             app.serial += 1;
@@ -603,7 +687,15 @@ impl<'a> Shell<'a> {
         match launch::open_settings(args) {
             // Stay open, but not on top of it.
             Ok(()) => unsafe {
-                let _ = SetWindowPos(hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND_NOTOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
             },
             Err(e) => {
                 let mut app = self.app.borrow_mut();
@@ -628,7 +720,12 @@ impl<'a> Shell<'a> {
     // ── What arrives later ────────────────────────────────────────────────
 
     fn late_catalog(&self) {
-        let found = self.app.borrow().found.as_ref().and_then(|f| f.try_recv().ok());
+        let found = self
+            .app
+            .borrow()
+            .found
+            .as_ref()
+            .and_then(|f| f.try_recv().ok());
         if let Some(found) = found {
             self.take(found);
             self.arrange();
@@ -647,9 +744,19 @@ impl<'a> Shell<'a> {
                 .model
                 .rows
                 .iter()
-                .map(|r| Wanted { photo: r.choice.picture.clone(), exe: r.choice.exe.clone() })
+                .map(|r| Wanted {
+                    photo: r.choice.picture.clone(),
+                    exe: r.choice.exe.clone(),
+                })
                 .collect();
-            (wanted, Sizes { photo: px(32), icon: px(28), badge: px(16) })
+            (
+                wanted,
+                Sizes {
+                    photo: px(32),
+                    icon: px(28),
+                    badge: px(16),
+                },
+            )
         };
         if wanted.is_empty() {
             return;
@@ -673,7 +780,9 @@ impl<'a> Shell<'a> {
 
     fn take_faces(&self) {
         let mut app = self.app.borrow_mut();
-        let App { face_feed, faces, .. } = &mut *app;
+        let App {
+            face_feed, faces, ..
+        } = &mut *app;
         let Some(feed) = face_feed else { return };
         for (i, face) in feed.try_iter() {
             if let Some(slot) = faces.get_mut(i) {
@@ -695,7 +804,9 @@ impl<'a> Shell<'a> {
                 return;
             }
             let serial = app.serial;
-            app.resolver = Resolver::start(&app.model.link, move || post(HWND(hwnd as _), RESOLVED, serial));
+            app.resolver = Resolver::start(&app.model.link, move || {
+                post(HWND(hwnd as _), RESOLVED, serial)
+            });
             if app.resolver.is_none() {
                 return;
             }
@@ -709,7 +820,12 @@ impl<'a> Shell<'a> {
     fn resolved(&self) {
         let rule = {
             let mut app = self.app.borrow_mut();
-            let answer = match app.resolver.as_ref().filter(|_| app.model.resolving).map(Resolver::poll) {
+            let answer = match app
+                .resolver
+                .as_ref()
+                .filter(|_| app.model.resolving)
+                .map(Resolver::poll)
+            {
                 None | Some(Progress::Waiting) => return,
                 Some(Progress::Found(url)) => Some(url),
                 Some(Progress::Unknown) => None,
@@ -726,7 +842,10 @@ impl<'a> Shell<'a> {
                 Decision::Ask(why) => why,
                 Decision::Open { opener, by } => match self.launch(&opener, &link) {
                     Ok(()) => return self.next(),
-                    Err(error) => Ask::LaunchFailed { rule: by.rule, error },
+                    Err(error) => Ask::LaunchFailed {
+                        rule: by.rule,
+                        error,
+                    },
                 },
             };
             self.app.borrow_mut().model.set_why(why);
@@ -749,14 +868,19 @@ impl<'a> Shell<'a> {
     }
 
     fn accept(&self, l: LPARAM) -> bool {
-        let Some(link) = (unsafe { handoff::receive(l) }) else { return false };
-        let Ok(mut app) = self.app.try_borrow_mut() else { return false };
+        let Some(link) = (unsafe { handoff::receive(l) }) else {
+            return false;
+        };
+        let Ok(mut app) = self.app.try_borrow_mut() else {
+            return false;
+        };
         if app.closing {
             return false; // it opens a window of its own
         }
         let now = Instant::now();
         // A double click on a link opens it twice; that is one question.
-        let twice = app.last_arrival.1 == link.url() && now.duration_since(app.last_arrival.0) < Duration::from_secs(1);
+        let twice = app.last_arrival.1 == link.url()
+            && now.duration_since(app.last_arrival.0) < Duration::from_secs(1);
         app.last_arrival = (now, link.url().to_owned());
         if !twice {
             app.queue.push_back(link);
@@ -793,7 +917,13 @@ impl<'a> Shell<'a> {
             let app = self.app.borrow();
             let Some(uia) = app.uia.clone() else { return };
             let mut words = vec![app.model.address.host.clone()];
-            words.extend(app.model.strips().into_iter().filter(|s| s.error).map(|s| s.text));
+            words.extend(
+                app.model
+                    .strips()
+                    .into_iter()
+                    .filter(|s| s.error)
+                    .map(|s| s.text),
+            );
             words.extend(app.model.more_text());
             (uia, words.join(". "))
         };
@@ -927,7 +1057,12 @@ impl<'a> Shell<'a> {
         {
             let mut lines = 3u32;
             unsafe {
-                let _ = SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, Some((&raw mut lines).cast()), Default::default());
+                let _ = SystemParametersInfoW(
+                    SPI_GETWHEELSCROLLLINES,
+                    0,
+                    Some((&raw mut lines).cast()),
+                    Default::default(),
+                );
             }
             let mut app = self.app.borrow_mut();
             let max = app.layout.max_scroll();
@@ -951,25 +1086,48 @@ impl<'a> Shell<'a> {
         let hwnd = self.hwnd.get();
         let (canvas, size, at) = {
             let app = self.app.borrow();
-            let Some((id, words)) = app.hover.and_then(|id| Some((id, app.model.tip(id)?))) else { return };
-            let Some((rect, _)) = app.layout.rect_of(id, app.scroll) else { return };
+            let Some((id, words)) = app.hover.and_then(|id| Some((id, app.model.tip(id)?))) else {
+                return;
+            };
+            let Some((rect, _)) = app.layout.rect_of(id, app.scroll) else {
+                return;
+            };
             let px = |n| app.scale.px(n);
             let texts = wrap(&app.fonts, Font::Caption, &words, px(420), 12);
             let h = super::layout::Measure::height(&app.fonts, Font::Caption);
             let width = |s: &String| super::layout::Measure::width(&app.fonts, Font::Caption, s);
-            let size = (texts.iter().map(width).max().unwrap_or(0) + px(18), texts.len() as i32 * h + px(12));
+            let size = (
+                texts.iter().map(width).max().unwrap_or(0) + px(18),
+                texts.len() as i32 * h + px(12),
+            );
             let lines: Vec<Line> = texts
                 .into_iter()
                 .enumerate()
-                .map(|(i, text)| Line { x: px(9), y: px(6) + i as i32 * h, text, font: Font::Caption, tone: Tone::Text })
+                .map(|(i, text)| Line {
+                    x: px(9),
+                    y: px(6) + i as i32 * h,
+                    text,
+                    font: Font::Caption,
+                    tone: Tone::Text,
+                })
                 .collect();
-            let Some(mut canvas) = Canvas::new(size.0, size.1) else { return };
+            let Some(mut canvas) = Canvas::new(size.0, size.1) else {
+                return;
+            };
             draw_tip(&mut canvas, &app.fonts, &app.palette, &lines, true);
             // Below what it is about, or above when there is no room.
             let below = app.at.1 + rect.bottom() + px(6);
             let above = app.at.1 + rect.y - px(6) - size.1;
-            let y = if below + size.1 <= app.work.bottom() || above < app.work.y { below } else { above };
-            (canvas, size, keep_inside((app.at.0 + rect.x, y), size, app.work))
+            let y = if below + size.1 <= app.work.bottom() || above < app.work.y {
+                below
+            } else {
+                above
+            };
+            (
+                canvas,
+                size,
+                keep_inside((app.at.0 + rect.x, y), size, app.work),
+            )
         };
         unsafe {
             if self.tip.get().is_invalid() {
@@ -981,17 +1139,41 @@ impl<'a> Shell<'a> {
                     lpszClassName: class,
                     ..Default::default()
                 });
-                let style = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
-                let tip = CreateWindowExW(style, class, None, WS_POPUP, 0, 0, 0, 0, Some(hwnd), None, Some(instance), None);
+                let style = WS_EX_LAYERED
+                    | WS_EX_TRANSPARENT
+                    | WS_EX_TOPMOST
+                    | WS_EX_TOOLWINDOW
+                    | WS_EX_NOACTIVATE;
+                let tip = CreateWindowExW(
+                    style,
+                    class,
+                    None,
+                    WS_POPUP,
+                    0,
+                    0,
+                    0,
+                    0,
+                    Some(hwnd),
+                    None,
+                    Some(instance),
+                    None,
+                );
                 let Ok(tip) = tip else { return };
                 self.tip.set(tip);
             }
-            let solid = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, SourceConstantAlpha: 255, ..Default::default() };
+            let solid = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                SourceConstantAlpha: 255,
+                ..Default::default()
+            };
             let _ = UpdateLayeredWindow(
                 self.tip.get(),
                 None,
                 Some(&POINT { x: at.0, y: at.1 }),
-                Some(&SIZE { cx: size.0, cy: size.1 }),
+                Some(&SIZE {
+                    cx: size.0,
+                    cy: size.1,
+                }),
                 Some(canvas.dc),
                 Some(&POINT::default()),
                 COLORREF(0),
@@ -1051,10 +1233,24 @@ impl<'a> Shell<'a> {
         };
         unsafe {
             let dark = BOOL::from(dark);
-            let _ = DwmSetWindowAttribute(self.hwnd.get(), DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
+            let _ = DwmSetWindowAttribute(
+                self.hwnd.get(),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const dark).cast(),
+                4,
+            );
             // In high contrast we draw a stronger one ourselves.
-            let edge = if contrast { DWMWA_COLOR_NONE } else { DWMWA_COLOR_DEFAULT };
-            let _ = DwmSetWindowAttribute(self.hwnd.get(), DWMWA_BORDER_COLOR, (&raw const edge).cast(), 4);
+            let edge = if contrast {
+                DWMWA_COLOR_NONE
+            } else {
+                DWMWA_COLOR_DEFAULT
+            };
+            let _ = DwmSetWindowAttribute(
+                self.hwnd.get(),
+                DWMWA_BORDER_COLOR,
+                (&raw const edge).cast(),
+                4,
+            );
         }
     }
 
@@ -1100,7 +1296,10 @@ impl<'a> Shell<'a> {
             _ if self.app.try_borrow_mut().map_or(true, |a| a.closing) => return None,
             WM_KEYDOWN => self.key(w.0 as u16, l),
             WM_KEYUP => {
-                self.app.borrow_mut().keyboard.up((l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
+                self.app
+                    .borrow_mut()
+                    .keyboard
+                    .up((l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
             }
             WM_MOUSEMOVE => self.hover(x, y),
             WM_MOUSELEAVE => {
@@ -1117,7 +1316,10 @@ impl<'a> Shell<'a> {
             }
             WM_MOUSEWHEEL => self.wheel((w.0 >> 16) as i16 as i32),
             WM_TIMER => self.timer(w.0),
-            WM_SETTINGCHANGE | WM_SYSCOLORCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED => {
+            WM_SETTINGCHANGE
+            | WM_SYSCOLORCHANGE
+            | WM_THEMECHANGED
+            | WM_DWMCOLORIZATIONCOLORCHANGED => {
                 if self.app.borrow().shown {
                     self.restyle();
                 }
@@ -1125,7 +1327,9 @@ impl<'a> Shell<'a> {
             }
             WM_DPICHANGED => self.moved_to_other_dpi(w.0 as u32 & 0xffff, l),
             WM_DISPLAYCHANGE => {
-                let work = work_area(unsafe { MonitorFromWindow(self.hwnd.get(), MONITOR_DEFAULTTONEAREST) });
+                let work = work_area(unsafe {
+                    MonitorFromWindow(self.hwnd.get(), MONITOR_DEFAULTTONEAREST)
+                });
                 self.app.borrow_mut().work = work;
                 self.arrange();
             }
@@ -1149,15 +1353,26 @@ impl<'a> Shell<'a> {
 
 impl App {
     fn rescale(&mut self, dpi: u32) {
-        self.scale = Scale { dpi, text: text_scale() };
+        self.scale = Scale {
+            dpi,
+            text: text_scale(),
+        };
         self.fonts = Fonts::new(self.scale);
     }
 
     fn lay_out(&mut self) {
-        let room = (self.work.w - self.scale.px(16), self.work.h - self.scale.px(16));
+        let room = (
+            self.work.w - self.scale.px(16),
+            self.work.h - self.scale.px(16),
+        );
         self.layout = layout(&self.model, &self.fonts, self.scale, room);
         self.model.can_expand = self.layout.rect_of(Id::Expand, 0).is_some();
-        self.model.strips_shown = self.layout.items.iter().filter(|p| matches!(p.id, Id::Strip(_))).count();
+        self.model.strips_shown = self
+            .layout
+            .items
+            .iter()
+            .filter(|p| matches!(p.id, Id::Strip(_)))
+            .count();
         self.scroll = self.scroll.clamp(0, self.layout.max_scroll());
         self.at = if self.shown {
             keep_inside(self.at, self.layout.size, self.work)
@@ -1217,17 +1432,31 @@ fn start(opener: &browsers::Opener, link: &Link) -> Result<(), LaunchError> {
 fn repeat_delay() -> i32 {
     let mut step = 1i32; // 0 to 3, a quarter of a second each
     let asked = Some(&raw mut step as *mut _);
-    let _ = unsafe { SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, asked, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+    let _ = unsafe {
+        SystemParametersInfoW(
+            SPI_GETKEYBOARDDELAY,
+            0,
+            asked,
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
     (step.clamp(0, 3) + 1) * 250
 }
 
 fn work_area(monitor: HMONITOR) -> Rect {
-    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
     unsafe {
         let _ = GetMonitorInfoW(monitor, &mut info);
     }
     let r = info.rcWork;
-    if r.right > r.left { Rect::new(r.left, r.top, r.right - r.left, r.bottom - r.top) } else { Rect::new(0, 0, 1024, 720) }
+    if r.right > r.left {
+        Rect::new(r.left, r.top, r.right - r.left, r.bottom - r.top)
+    } else {
+        Rect::new(0, 0, 1024, 720)
+    }
 }
 
 fn to_clipboard(hwnd: HWND, text: &str) -> bool {
@@ -1261,7 +1490,12 @@ fn to_clipboard(hwnd: HWND, text: &str) -> bool {
 
 /// Whether version `a` is newer than `b`: `0.10.0` than `0.9.1`.
 fn newer(a: &str, b: &str) -> bool {
-    let parts = |v: &str| -> Vec<u32> { v.trim_start_matches('v').split(['.', '-']).map_while(|p| p.parse().ok()).collect() };
+    let parts = |v: &str| -> Vec<u32> {
+        v.trim_start_matches('v')
+            .split(['.', '-'])
+            .map_while(|p| p.parse().ok())
+            .collect()
+    };
     parts(a) > parts(b)
 }
 

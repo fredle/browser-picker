@@ -74,7 +74,11 @@ pub fn small() -> eframe::egui::FontId {
 }
 
 /// A frameless accent-coloured text link.
-pub fn link(ui: &mut eframe::egui::Ui, text: &str, font: eframe::egui::FontId) -> eframe::egui::Response {
+pub fn link(
+    ui: &mut eframe::egui::Ui,
+    text: &str,
+    font: eframe::egui::FontId,
+) -> eframe::egui::Response {
     ui.add(
         eframe::egui::Button::new(eframe::egui::RichText::new(text).font(font).color(ACCENT))
             .frame(false),

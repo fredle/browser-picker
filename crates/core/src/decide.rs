@@ -13,9 +13,15 @@ pub enum Ask {
     /// Shift was held: rules were ignored on purpose.
     Bypassed,
     /// A rule matched, but what it opens is gone.
-    TargetMissing { rule: Rule, missing: Missing },
+    TargetMissing {
+        rule: Rule,
+        missing: Missing,
+    },
     /// A rule matched, but its browser did not start.
-    LaunchFailed { rule: Rule, error: LaunchError },
+    LaunchFailed {
+        rule: Rule,
+        error: LaunchError,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,7 +50,10 @@ pub fn decide_with(link: &Link, rules: &[Rule], store: &Store, roots: &Roots) ->
     };
     match browsers::resolve(&by.rule.target, roots, || store.settings().value) {
         Ok(opener) => Decision::Open { opener, by },
-        Err(missing) => Decision::Ask(Ask::TargetMissing { rule: by.rule, missing }),
+        Err(missing) => Decision::Ask(Ask::TargetMissing {
+            rule: by.rule,
+            missing,
+        }),
     }
 }
 
@@ -59,7 +68,10 @@ pub fn open_or_ask(link: Link, bypass: bool, store: &Store, roots: &Roots) -> Op
             Decision::Ask(why) => why,
             Decision::Open { opener, by } => match launch::launch(&opener, &link) {
                 Ok(()) => return None,
-                Err(error) => Ask::LaunchFailed { rule: by.rule, error },
+                Err(error) => Ask::LaunchFailed {
+                    rule: by.rule,
+                    error,
+                },
             },
         }
     };
@@ -73,7 +85,11 @@ pub fn open_anywhere(link: &Link, store: &Store, roots: &Roots) -> bool {
     let settings = store.settings().value;
     let catalog: Catalog = browsers::discover(roots, &settings);
     let last = store.state().value.last_used;
-    let offered = catalog.choices(&settings).into_iter().chain(catalog.all()).map(|c| c.target);
+    let offered = catalog
+        .choices(&settings)
+        .into_iter()
+        .chain(catalog.all())
+        .map(|c| c.target);
     last.into_iter()
         .chain(offered)
         .filter_map(|t| catalog.opener(&t))
@@ -98,17 +114,38 @@ mod tests {
     fn rig(name: &str) -> Rig {
         let dir = TestDir::new(name);
         let store = Store::at(dir.0.join("data"), None);
-        let harmless = format!(r"{}\System32\where.exe", std::env::var("SystemRoot").unwrap());
+        let harmless = format!(
+            r"{}\System32\where.exe",
+            std::env::var("SystemRoot").unwrap()
+        );
         store
             .update_settings(|s| {
                 s.custom_browsers = vec![
-                    CustomBrowser { name: "good".into(), exe: harmless, args: "/q".into() },
-                    CustomBrowser { name: "junk".into(), exe: dir.file("junk.exe", "x").display().to_string(), args: String::new() },
+                    CustomBrowser {
+                        name: "good".into(),
+                        exe: harmless,
+                        args: "/q".into(),
+                    },
+                    CustomBrowser {
+                        name: "junk".into(),
+                        exe: dir.file("junk.exe", "x").display().to_string(),
+                        args: String::new(),
+                    },
                 ];
             })
             .unwrap();
-        for (site, target) in [("good.test", "good"), ("junk.test", "junk"), ("gone.test", "gone")] {
-            store.add_rule(Rule::new(Kind::Site, site, Target::profile("custom", target))).unwrap();
+        for (site, target) in [
+            ("good.test", "good"),
+            ("junk.test", "junk"),
+            ("gone.test", "gone"),
+        ] {
+            store
+                .add_rule(Rule::new(
+                    Kind::Site,
+                    site,
+                    Target::profile("custom", target),
+                ))
+                .unwrap();
         }
         let roots = Roots {
             programs: vec![dir.0.join("pf")],
@@ -129,13 +166,30 @@ mod tests {
         assert_eq!(ask(&r, "https://good.test/x", false), None);
         assert_eq!(ask(&r, "https://good.test/x", true), Some(Ask::Bypassed));
         assert_eq!(ask(&r, "https://other.test/x", false), Some(Ask::NoRule));
-        assert!(matches!(ask(&r, "https://gone.test/", false), Some(Ask::TargetMissing { missing: Missing::Browser, .. })));
-        assert!(matches!(ask(&r, "https://junk.test/", false), Some(Ask::LaunchFailed { error: LaunchError::Refused { .. }, .. })));
+        assert!(matches!(
+            ask(&r, "https://gone.test/", false),
+            Some(Ask::TargetMissing {
+                missing: Missing::Browser,
+                ..
+            })
+        ));
+        assert!(matches!(
+            ask(&r, "https://junk.test/", false),
+            Some(Ask::LaunchFailed {
+                error: LaunchError::Refused { .. },
+                ..
+            })
+        ));
         let url = "https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fgood.test%2F";
         let link = Link::parse(url).unwrap();
-        let Decision::Open { opener, by } = decide(&link, &r.store, &r.roots) else { panic!() };
+        let Decision::Open { opener, by } = decide(&link, &r.store, &r.roots) else {
+            panic!()
+        };
         assert!(by.on_destination);
-        assert!(launch::arguments(&opener, &link).ends_with(url), "the original link is launched");
+        assert!(
+            launch::arguments(&opener, &link).ends_with(url),
+            "the original link is launched"
+        );
     }
 
     #[test]
@@ -143,11 +197,20 @@ mod tests {
         let r = rig("anywhere");
         let link = Link::parse("https://x.test/").unwrap();
         // "junk" was used last but cannot start; "good" can.
-        r.store.update_state(|s| s.last_used = Some(Target::profile("custom", "junk"))).unwrap();
+        r.store
+            .update_state(|s| s.last_used = Some(Target::profile("custom", "junk")))
+            .unwrap();
         assert!(open_anywhere(&link, &r.store, &r.roots));
-        r.store.update_settings(|s| s.hidden = vec!["custom".into()]).unwrap();
-        assert!(open_anywhere(&link, &r.store, &r.roots), "hidden beats nothing");
-        r.store.update_settings(|s| s.custom_browsers.clear()).unwrap();
+        r.store
+            .update_settings(|s| s.hidden = vec!["custom".into()])
+            .unwrap();
+        assert!(
+            open_anywhere(&link, &r.store, &r.roots),
+            "hidden beats nothing"
+        );
+        r.store
+            .update_settings(|s| s.custom_browsers.clear())
+            .unwrap();
         assert!(!open_anywhere(&link, &r.store, &r.roots));
         assert!(r.dir.0.exists());
     }

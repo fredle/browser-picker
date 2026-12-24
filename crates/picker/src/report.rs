@@ -58,24 +58,39 @@ fn write_check(out: &mut String, text: &str, store: &Store, roots: &Roots) -> st
                         m.index + 1,
                         loaded.value.len(),
                         m.why,
-                        if m.on_destination { ", on the address inside" } else { "" }
+                        if m.on_destination {
+                            ", on the address inside"
+                        } else {
+                            ""
+                        }
                     )?;
                     if !explained.also.is_empty() {
-                        let later: Vec<String> = explained.also.iter().map(|i| (i + 1).to_string()).collect();
+                        let later: Vec<String> =
+                            explained.also.iter().map(|i| (i + 1).to_string()).collect();
                         writeln!(out, "also:   matched later by rule {}", later.join(", "))?;
                     }
                     match browsers::resolve(t, roots, || settings.value.clone()) {
                         Ok(o) => {
                             let label = catalog.choice(t).map_or_else(|| t.key(), |c| c.label());
                             writeln!(out, "action: launch {label} without showing a window")?;
-                            writeln!(out, "        \"{}\" {}", o.exe.display(), launch::arguments(&o, &link))?;
+                            writeln!(
+                                out,
+                                "        \"{}\" {}",
+                                o.exe.display(),
+                                launch::arguments(&o, &link)
+                            )?;
                         }
-                        Err(missing) => writeln!(out, "action: show picker (rule matched but its {missing:?} is gone)")?,
+                        Err(missing) => writeln!(
+                            out,
+                            "action: show picker (rule matched but its {missing:?} is gone)"
+                        )?,
                     }
                 }
             }
         }
-        (Err(e), _) | (_, Err(e)) => writeln!(out, "action: refuse, this is not a web link ({e:?})")?,
+        (Err(e), _) | (_, Err(e)) => {
+            writeln!(out, "action: refuse, this is not a web link ({e:?})")?
+        }
     }
 
     writeln!(out, "\ndata:   {}", store.dir().display())?;
@@ -96,7 +111,11 @@ fn write_check(out: &mut String, text: &str, store: &Store, roots: &Roots) -> st
             c.target.dir.as_deref().unwrap_or("-"),
             c.private.map_or("-", |p| p.name),
             c.picture.is_some(),
-            if is_hidden(&c.target, &settings.value) { " hidden" } else { "" }
+            if is_hidden(&c.target, &settings.value) {
+                " hidden"
+            } else {
+                ""
+            }
         )?;
     }
     Ok(())

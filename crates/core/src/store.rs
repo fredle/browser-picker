@@ -89,21 +89,31 @@ pub struct Store {
 impl Store {
     /// The user's data, migrated from the old folder on first use.
     pub fn open() -> Store {
-        let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let env = |name: &str| {
+            std::env::var_os(name)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
         let data = env(DATA_ENV);
         let legacy = env(LEGACY_ENV).or_else(|| match data {
             Some(_) => None,
             None => env("LOCALAPPDATA").map(|d| d.join("BrowserPicker")),
         });
         let dir = data.unwrap_or_else(|| {
-            env("APPDATA").unwrap_or_else(|| PathBuf::from(".")).join("Highbough").join("BrowserPicker")
+            env("APPDATA")
+                .unwrap_or_else(|| PathBuf::from("."))
+                .join("Highbough")
+                .join("BrowserPicker")
         });
         Store::at(dir, legacy)
     }
 
     /// A data folder at a given place; `legacy` is the old one to copy from.
     pub fn at(dir: impl Into<PathBuf>, legacy: Option<PathBuf>) -> Store {
-        let mut store = Store { dir: dir.into(), fallback: None };
+        let mut store = Store {
+            dir: dir.into(),
+            fallback: None,
+        };
         // state.json is written last by a migration, so its presence means
         // there is nothing left to do. One file check per start.
         if !store.dir.join(STATE).exists()
@@ -168,15 +178,30 @@ impl Store {
         }
         let bytes = match read(&path) {
             Ok(Some(bytes)) => bytes,
-            Ok(None) => return Loaded { value: T::default(), issue: None },
-            Err(e) => return Loaded { value: T::default(), issue: Some(Issue::Unreadable(e.to_string())) },
+            Ok(None) => {
+                return Loaded {
+                    value: T::default(),
+                    issue: None,
+                };
+            }
+            Err(e) => {
+                return Loaded {
+                    value: T::default(),
+                    issue: Some(Issue::Unreadable(e.to_string())),
+                };
+            }
         };
         match decode(&bytes).as_ref().and_then(parse) {
             Some((value, 0)) => Loaded { value, issue: None },
-            Some((value, skipped)) => Loaded { value, issue: Some(Issue::Skipped(skipped)) },
+            Some((value, skipped)) => Loaded {
+                value,
+                issue: Some(Issue::Skipped(skipped)),
+            },
             None => Loaded {
                 value: T::default(),
-                issue: Some(Issue::Corrupt { backup: self.keep_bad(name, &bytes).ok() }),
+                issue: Some(Issue::Corrupt {
+                    backup: self.keep_bad(name, &bytes).ok(),
+                }),
             },
         }
     }
@@ -203,15 +228,24 @@ impl Store {
 
     /// Applies `change` to the rules as they are on disk now and saves the
     /// result. Returns the saved list and whatever `change` returned.
-    pub fn update_rules<R>(&self, change: impl FnOnce(&mut Vec<Rule>) -> R) -> Result<(Vec<Rule>, R), StoreError> {
+    pub fn update_rules<R>(
+        &self,
+        change: impl FnOnce(&mut Vec<Rule>) -> R,
+    ) -> Result<(Vec<Rule>, R), StoreError> {
         self.update(RULES, rules::parse, |v| rules::to_value(v), change)
     }
 
-    pub fn update_settings<R>(&self, change: impl FnOnce(&mut Settings) -> R) -> Result<(Settings, R), StoreError> {
+    pub fn update_settings<R>(
+        &self,
+        change: impl FnOnce(&mut Settings) -> R,
+    ) -> Result<(Settings, R), StoreError> {
         self.update(SETTINGS, Settings::parse, Settings::to_value, change)
     }
 
-    pub fn update_state<R>(&self, change: impl FnOnce(&mut State) -> R) -> Result<(State, R), StoreError> {
+    pub fn update_state<R>(
+        &self,
+        change: impl FnOnce(&mut State) -> R,
+    ) -> Result<(State, R), StoreError> {
         self.update(STATE, State::parse, State::to_value, change)
     }
 
@@ -229,10 +263,13 @@ impl Store {
             Some(Issue::Skipped(_)) => {
                 // The entries we could not read are about to disappear.
                 let bytes = read(&self.dir.join(name))?.unwrap_or_default();
-                self.keep_bad(name, &bytes).map_err(|e| StoreError::Protected(e.to_string()))?;
+                self.keep_bad(name, &bytes)
+                    .map_err(|e| StoreError::Protected(e.to_string()))?;
             }
             Some(Issue::Corrupt { backup: None }) => {
-                return Err(StoreError::Protected("it is damaged and could not be copied".into()));
+                return Err(StoreError::Protected(
+                    "it is damaged and could not be copied".into(),
+                ));
             }
             Some(Issue::Unreadable(why)) => return Err(StoreError::Protected(why.clone())),
         }
@@ -251,34 +288,45 @@ impl Store {
 
     /// Replaces the rule `old` in place. See [`rules::update`].
     pub fn update_rule(&self, old: &RuleKey, new: Rule) -> Result<Vec<Rule>, StoreError> {
-        self.update_rules(|list| rules::update(list, old, new)).map(|r| r.0)
+        self.update_rules(|list| rules::update(list, old, new))
+            .map(|r| r.0)
     }
 
     /// Removes a rule; gives back what and where it was, for Undo.
-    pub fn remove_rule(&self, key: &RuleKey) -> Result<(Vec<Rule>, Option<(usize, Rule)>), StoreError> {
+    pub fn remove_rule(
+        &self,
+        key: &RuleKey,
+    ) -> Result<(Vec<Rule>, Option<(usize, Rule)>), StoreError> {
         self.update_rules(|list| rules::remove(list, key))
     }
 
     /// Moves a rule to `index` (its position in the resulting list).
     pub fn move_rule(&self, key: &RuleKey, index: usize) -> Result<Vec<Rule>, StoreError> {
-        self.update_rules(|list| rules::move_to(list, key, index)).map(|r| r.0)
+        self.update_rules(|list| rules::move_to(list, key, index))
+            .map(|r| r.0)
     }
 
     /// Puts a removed rule back where it was (Undo).
     pub fn restore_rule(&self, index: usize, rule: Rule) -> Result<Vec<Rule>, StoreError> {
-        self.update_rules(|list| rules::restore(list, index, rule)).map(|r| r.0)
+        self.update_rules(|list| rules::restore(list, index, rule))
+            .map(|r| r.0)
     }
 
     fn lock(&self) -> Result<Lock, StoreError> {
         // One lock per data folder, so test runs never wait for the real app.
         let id = fnv(&self.dir.to_string_lossy().to_lowercase());
-        Lock::take(&format!(r"Local\Highbough.BrowserPicker.Data.{id:016x}"), Duration::from_secs(3))
-            .ok_or(StoreError::Busy)
+        Lock::take(
+            &format!(r"Local\Highbough.BrowserPicker.Data.{id:016x}"),
+            Duration::from_secs(3),
+        )
+        .ok_or(StoreError::Busy)
     }
 }
 
 pub(crate) fn fnv(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
+    })
 }
 
 /// A named Windows mutex, held until dropped.
@@ -332,7 +380,10 @@ fn busy(e: &io::Error) -> bool {
     const ACCESS_DENIED: i32 = 5;
     const SHARING_VIOLATION: i32 = 32;
     const LOCK_VIOLATION: i32 = 33;
-    matches!(e.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION | LOCK_VIOLATION))
+    matches!(
+        e.raw_os_error(),
+        Some(ACCESS_DENIED | SHARING_VIOLATION | LOCK_VIOLATION)
+    )
 }
 
 /// `None` when the file does not exist.
@@ -394,7 +445,10 @@ impl TestDir {
     pub fn new(name: &str) -> TestDir {
         static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("browser-picker-test-{}-{n}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "browser-picker-test-{}-{n}-{name}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         TestDir(dir)
     }
@@ -451,16 +505,24 @@ mod tests {
         assert!(s.settings().value.unwrap_wrapped_links);
         let state = s.state().value;
         assert_eq!((state.rate.good_sessions, state.rate.closed), (7, true));
-        assert_eq!(std::fs::read_to_string(old.join("rules.json")).unwrap(), OLD_RULES);
-        assert_eq!(std::fs::read_to_string(old.join("settings.json")).unwrap(), OLD_SETTINGS);
+        assert_eq!(
+            std::fs::read_to_string(old.join("rules.json")).unwrap(),
+            OLD_RULES
+        );
+        assert_eq!(
+            std::fs::read_to_string(old.join("settings.json")).unwrap(),
+            OLD_SETTINGS
+        );
 
         // The rate state has moved for good once settings are saved again.
-        s.update_settings(|x| x.unwrap_wrapped_links = false).unwrap();
+        s.update_settings(|x| x.unwrap_wrapped_links = false)
+            .unwrap();
         let text = std::fs::read_to_string(s.dir().join(SETTINGS)).unwrap();
         assert!(!text.contains("rate") && text.contains("later"), "{text}");
 
         // Later changes to the old files, or deleted rules, do not come back.
-        s.remove_rule(&RuleKey::new(Kind::Domain, "github.com")).unwrap();
+        s.remove_rule(&RuleKey::new(Kind::Domain, "github.com"))
+            .unwrap();
         let s = Store::at(t.0.join("data"), Some(old));
         assert!(s.rules().value.is_empty());
     }
@@ -482,7 +544,10 @@ mod tests {
         let s = Store::at(blocked, Some(t.0.join("old")));
         assert_eq!(s.rules().value.len(), 1);
         assert!(s.add_rule(rule("a.com")).is_err());
-        assert_eq!(std::fs::read_to_string(t.0.join("old/rules.json")).unwrap(), OLD_RULES);
+        assert_eq!(
+            std::fs::read_to_string(t.0.join("old/rules.json")).unwrap(),
+            OLD_RULES
+        );
     }
 
     #[test]
@@ -491,7 +556,11 @@ mod tests {
         let s = store(&t);
         t.file("data/rules.json", format!("\u{feff}{OLD_RULES}"));
         assert_eq!(s.rules().value.len(), 1);
-        let wide: Vec<u8> = "\u{feff}".encode_utf16().chain(OLD_RULES.encode_utf16()).flat_map(u16::to_le_bytes).collect();
+        let wide: Vec<u8> = "\u{feff}"
+            .encode_utf16()
+            .chain(OLD_RULES.encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
         t.file("data/rules.json", wide);
         assert_eq!(s.rules().value.len(), 1);
         assert!(s.rules().issue.is_none());
@@ -510,7 +579,10 @@ mod tests {
         s.add_rule(rule("c.com")).unwrap();
         assert_eq!(s.rules().value.len(), 3);
         assert_eq!(s.rules().issue, None);
-        assert_eq!(std::fs::read_to_string(s.dir().join("rules.json.bad")).unwrap(), bad);
+        assert_eq!(
+            std::fs::read_to_string(s.dir().join("rules.json.bad")).unwrap(),
+            bad
+        );
     }
 
     #[test]
@@ -519,7 +591,12 @@ mod tests {
         t.file("data/rules.json", "[{\"pattern\":");
         let s = store(&t);
         let bad = s.dir().join("rules.json.bad");
-        assert_eq!(s.rules().issue, Some(Issue::Corrupt { backup: Some(bad.clone()) }));
+        assert_eq!(
+            s.rules().issue,
+            Some(Issue::Corrupt {
+                backup: Some(bad.clone())
+            })
+        );
         // Reading again makes no second copy, and leaves the file in place.
         s.rules();
         assert!(!s.dir().join("rules.json.bad2").exists());
@@ -530,7 +607,10 @@ mod tests {
         // Different damage later gets its own copy.
         t.file("data/rules.json", "{}");
         s.rules();
-        assert_eq!(std::fs::read_to_string(s.dir().join("rules.json.bad2")).unwrap(), "{}");
+        assert_eq!(
+            std::fs::read_to_string(s.dir().join("rules.json.bad2")).unwrap(),
+            "{}"
+        );
     }
 
     #[test]
@@ -554,10 +634,17 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let t = TestDir::new("locked");
         let path = t.file("data/rules.json", OLD_RULES);
-        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
         let s = store(&t);
         assert!(matches!(s.rules().issue, Some(Issue::Unreadable(_))));
-        assert!(matches!(s.add_rule(rule("a.com")), Err(StoreError::Protected(_))));
+        assert!(matches!(
+            s.add_rule(rule("a.com")),
+            Err(StoreError::Protected(_))
+        ));
         drop(held);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), OLD_RULES);
     }
@@ -578,7 +665,11 @@ mod tests {
             }
         });
         assert_eq!(s.rules().value.len(), 80);
-        let left: Vec<_> = std::fs::read_dir(s.dir()).unwrap().flatten().map(|e| e.file_name()).collect();
+        let left: Vec<_> = std::fs::read_dir(s.dir())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
         assert_eq!(left.len(), 1, "temporary files left behind: {left:?}");
     }
 
@@ -586,7 +677,9 @@ mod tests {
     #[test]
     #[ignore]
     fn child_writer() {
-        let Ok(name) = std::env::var("BP_TEST_CHILD") else { return };
+        let Ok(name) = std::env::var("BP_TEST_CHILD") else {
+            return;
+        };
         let s = Store::open();
         for i in 0..15 {
             s.add_rule(rule(&format!("{name}-{i}.com"))).unwrap();

@@ -43,7 +43,10 @@ pub enum Id {
 pub enum Action {
     None,
     Redraw,
-    Open { row: usize, private: bool },
+    Open {
+        row: usize,
+        private: bool,
+    },
     /// Done with this link; the next one, if any, is shown.
     Cancel,
     Copy,
@@ -71,7 +74,11 @@ pub struct Row {
 impl Row {
     /// For a screen reader and for messages: `Work, Chrome`.
     pub fn spoken(&self) -> String {
-        if self.detail.is_empty() { self.name.clone() } else { format!("{}, {}", self.name, self.detail) }
+        if self.detail.is_empty() {
+            self.name.clone()
+        } else {
+            format!("{}, {}", self.name, self.detail)
+        }
     }
 }
 
@@ -163,8 +170,16 @@ impl Model {
         self.site = rules::site_of(self.link.effective_host());
     }
 
-    pub fn set_catalog(&mut self, catalog: Catalog, settings: &Settings, last_used: Option<&Target>) {
-        let before = self.rows.get(self.selected).map(|r| r.choice.target.clone());
+    pub fn set_catalog(
+        &mut self,
+        catalog: Catalog,
+        settings: &Settings,
+        last_used: Option<&Target>,
+    ) {
+        let before = self
+            .rows
+            .get(self.selected)
+            .map(|r| r.choice.target.clone());
         self.rows = rows(catalog.choices(settings));
         self.catalog = Some(catalog);
         self.select(before.as_ref().filter(|_| self.touched).or(last_used));
@@ -180,7 +195,9 @@ impl Model {
     fn select(&mut self, target: Option<&Target>) {
         self.selected = target
             .and_then(|t| {
-                self.rows.iter().position(|r| r.choice.target.browser == t.browser && r.choice.target.dir == t.dir)
+                self.rows.iter().position(|r| {
+                    r.choice.target.browser == t.browser && r.choice.target.dir == t.dir
+                })
             })
             .unwrap_or(0);
     }
@@ -214,24 +231,34 @@ impl Model {
     }
 
     pub fn target(&self, row: usize, private: bool) -> Target {
-        Target { private, ..self.rows[row].choice.target.clone() }
+        Target {
+            private,
+            ..self.rows[row].choice.target.clone()
+        }
     }
 
     /// The rule to save, if the user wants one.
     pub fn new_rule(&self, target: &Target) -> Option<Rule> {
-        self.always.then(|| Rule::new(Kind::Site, &self.site, target.clone()))
+        self.always
+            .then(|| Rule::new(Kind::Site, &self.site, target.clone()))
     }
 
     // ── What it says ──────────────────────────────────────────────────────
 
     pub fn title(&self) -> String {
-        format!("{}: {}", browser_picker_core::default_browser::DISPLAY_NAME, self.address.host)
+        format!(
+            "{}: {}",
+            browser_picker_core::default_browser::DISPLAY_NAME,
+            self.address.host
+        )
     }
 
     /// "Work, Chrome" for whatever a rule opens, even if it is gone.
     fn label(&self, target: &Target) -> String {
         let choice = self.catalog.as_ref().and_then(|c| c.choice(target));
-        let name = choice.as_ref().map_or_else(|| browsers::name_of(target), Choice::label);
+        let name = choice
+            .as_ref()
+            .map_or_else(|| browsers::name_of(target), Choice::label);
         match choice.and_then(|c| c.private).filter(|_| target.private) {
             Some(mode) => format!("{name} ({})", mode.name),
             None => name,
@@ -244,9 +271,22 @@ impl Model {
         if self.resolving {
             Some(self.texts.resolving.to_owned())
         } else if self.link.destination().is_some() {
-            let plain = ["google.", "facebook.com", "instagram.com", "linkedin.com", "slack-redir.net"];
+            let plain = [
+                "google.",
+                "facebook.com",
+                "instagram.com",
+                "linkedin.com",
+                "slack-redir.net",
+            ];
             let filter = !plain.iter().any(|p| host.contains(p));
-            Some(fill(if filter { self.texts.through_filter } else { self.texts.through_host }, &[("host", host)]))
+            Some(fill(
+                if filter {
+                    self.texts.through_filter
+                } else {
+                    self.texts.through_host
+                },
+                &[("host", host)],
+            ))
         } else {
             is_opaque_wrapper(host).then(|| self.texts.filter_hides.to_owned())
         }
@@ -254,7 +294,11 @@ impl Model {
 
     pub fn strips(&self) -> Vec<Strip> {
         let t = self.texts;
-        let error = |text| Strip { text, error: true, settings: false };
+        let error = |text| Strip {
+            text,
+            error: true,
+            settings: false,
+        };
         let failed = |name: &str, e: &LaunchError| {
             let mut text = fill(t.launch_failed, &[("name", name)]);
             if let LaunchError::Refused { reason, .. } = e {
@@ -274,20 +318,37 @@ impl Model {
                         Missing::Profile => t.rule_profile_gone,
                     };
                     let browser = browsers::name_of(&rule.target);
-                    out.push(error(fill(text, &[("site", &rule.pattern), ("browser", &browser)])));
+                    out.push(error(fill(
+                        text,
+                        &[("site", &rule.pattern), ("browser", &browser)],
+                    )));
                 }
-                Ask::LaunchFailed { rule, error: e } => out.push(error(failed(&self.label(&rule.target), e))),
+                Ask::LaunchFailed { rule, error: e } => {
+                    out.push(error(failed(&self.label(&rule.target), e)))
+                }
                 Ask::NoRule | Ask::Bypassed => {}
             }
         }
         out.extend(self.problem.clone().map(error));
         if self.catalog.is_none() {
-            out.push(Strip { text: t.looking.into(), error: false, settings: false });
+            out.push(Strip {
+                text: t.looking.into(),
+                error: false,
+                settings: false,
+            });
         } else if self.rows.is_empty() {
-            out.push(Strip { text: t.no_browsers.into(), error: true, settings: true });
+            out.push(Strip {
+                text: t.no_browsers.into(),
+                error: true,
+                settings: true,
+            });
         }
         if !self.is_default {
-            out.push(Strip { text: t.not_default_warn.into(), error: false, settings: true });
+            out.push(Strip {
+                text: t.not_default_warn.into(),
+                error: false,
+                settings: true,
+            });
         }
         out
     }
@@ -302,9 +363,20 @@ impl Model {
             return None; // the strip above has said it
         }
         let rule = &rules::find(&self.link, &self.rules)?.rule;
-        let replaces = self.always && rules::for_site(&self.site, &self.rules).is_some_and(|r| r == rule);
-        let text = if replaces { self.texts.rule_replaced } else { self.texts.rule_now };
-        Some(fill(text, &[("site", &rule.pattern), ("browser", &self.label(&rule.target))]))
+        let replaces =
+            self.always && rules::for_site(&self.site, &self.rules).is_some_and(|r| r == rule);
+        let text = if replaces {
+            self.texts.rule_replaced
+        } else {
+            self.texts.rule_now
+        };
+        Some(fill(
+            text,
+            &[
+                ("site", &rule.pattern),
+                ("browser", &self.label(&rule.target)),
+            ],
+        ))
     }
 
     pub fn more_text(&self) -> Option<String> {
@@ -321,9 +393,18 @@ impl Model {
             Id::Host | Id::Path if !self.expanded => Some(self.address.full.clone()),
             Id::Private(_) => Some(format!("{} (P)", self.texts.open_private)),
             Id::Close => Some(format!("{} (Esc)", self.texts.close)),
-            Id::Expand => Some(if self.expanded { self.texts.less } else { self.texts.full_link }.to_owned()),
+            Id::Expand => Some(
+                if self.expanded {
+                    self.texts.less
+                } else {
+                    self.texts.full_link
+                }
+                .to_owned(),
+            ),
             Id::Row(i) => self.rows.get(i).map(|r| match &r.choice.email {
-                Some(email) if !r.detail.contains(email.as_str()) => format!("{}\n{email}", r.spoken()),
+                Some(email) if !r.detail.contains(email.as_str()) => {
+                    format!("{}\n{email}", r.spoken())
+                }
                 _ => r.spoken(),
             }),
             _ => None,
@@ -342,7 +423,14 @@ impl Model {
         if self.can_expand || self.expanded {
             out.push(Id::Expand);
         }
-        out.extend(self.strips().iter().enumerate().take(self.strips_shown).filter(|(_, s)| s.settings).map(|(i, _)| Id::Strip(i)));
+        out.extend(
+            self.strips()
+                .iter()
+                .enumerate()
+                .take(self.strips_shown)
+                .filter(|(_, s)| s.settings)
+                .map(|(i, _)| Id::Strip(i)),
+        );
         if let Some(row) = self.rows.get(self.selected) {
             out.push(Id::List);
             if row.choice.private.is_some() {
@@ -364,7 +452,10 @@ impl Model {
         match key {
             Key::Pick(row) if row < self.rows.len() => {
                 self.selected = row;
-                Action::Open { row, private: false }
+                Action::Open {
+                    row,
+                    private: false,
+                }
             }
             Key::Pick(_) => Action::None,
             Key::Up => self.go(self.selected.saturating_sub(1)),
@@ -395,7 +486,9 @@ impl Model {
                 Action::Redraw
             }
             // The tick is not a button: Enter there opens, as in any dialog.
-            Key::Enter if matches!(self.focus, Id::List | Id::Always) => self.open(self.selected, false),
+            Key::Enter if matches!(self.focus, Id::List | Id::Always) => {
+                self.open(self.selected, false)
+            }
             Key::Space if self.focus == Id::List => Action::None,
             Key::Enter | Key::Space => self.press(self.focus),
             Key::Private => self.open(self.selected, true),
@@ -453,7 +546,9 @@ impl Model {
     }
 
     fn private_offered(&self, row: usize) -> bool {
-        self.rows.get(row).is_some_and(|r| r.choice.private.is_some())
+        self.rows
+            .get(row)
+            .is_some_and(|r| r.choice.private.is_some())
     }
 
     fn open(&mut self, row: usize, private: bool) -> Action {
@@ -484,20 +579,38 @@ fn rows(choices: Vec<Choice>) -> Vec<Row> {
     let mut out: Vec<Row> = choices
         .iter()
         .map(|c| {
-            let siblings = choices.iter().filter(|o| o.target.browser == c.target.browser && o.exe == c.exe).count();
+            let siblings = choices
+                .iter()
+                .filter(|o| o.target.browser == c.target.browser && o.exe == c.exe)
+                .count();
             let (name, detail) = if c.profile_name.is_empty() || siblings == 1 {
                 (&c.browser_name, &c.profile_name)
             } else {
                 (&c.profile_name, &c.browser_name)
             };
-            Row { choice: c.clone(), name: name.clone(), detail: detail.clone() }
+            Row {
+                choice: c.clone(),
+                name: name.clone(),
+                detail: detail.clone(),
+            }
         })
         .collect();
-    let clashes: Vec<bool> =
-        out.iter().map(|r| out.iter().filter(|o| (&o.name, &o.detail) == (&r.name, &r.detail)).count() > 1).collect();
+    let clashes: Vec<bool> = out
+        .iter()
+        .map(|r| {
+            out.iter()
+                .filter(|o| (&o.name, &o.detail) == (&r.name, &r.detail))
+                .count()
+                > 1
+        })
+        .collect();
     for (r, _) in out.iter_mut().zip(clashes).filter(|(_, clash)| *clash) {
         if let Some(extra) = r.choice.email.as_ref().or(r.choice.target.dir.as_ref()) {
-            r.detail = if r.detail.is_empty() { extra.clone() } else { format!("{} \u{b7} {extra}", r.detail) };
+            r.detail = if r.detail.is_empty() {
+                extra.clone()
+            } else {
+                format!("{} \u{b7} {extra}", r.detail)
+            };
         }
     }
     out
@@ -507,7 +620,13 @@ fn rows(choices: Vec<Choice>) -> Vec<Row> {
 #[cfg(test)]
 pub fn sample(count: usize) -> (Catalog, Settings) {
     use browser_picker_core::browsers::{Browser, Family, PrivateMode, Profile};
-    let names = ["Work", "Home", "\u{5c71}\u{7530}\u{592a}\u{90ce}", "Client with a remarkably long profile name that never ends", "Home"];
+    let names = [
+        "Work",
+        "Home",
+        "\u{5c71}\u{7530}\u{592a}\u{90ce}",
+        "Client with a remarkably long profile name that never ends",
+        "Home",
+    ];
     let profile = |i: usize| Profile {
         dir: Some(format!("Profile {i}")),
         name: names[i % names.len()].into(),
@@ -523,13 +642,30 @@ pub fn sample(count: usize) -> (Catalog, Settings) {
         private,
         args: String::new(),
     };
-    let incognito = Some(PrivateMode { name: "Incognito", flag: "--incognito" });
+    let incognito = Some(PrivateMode {
+        name: "Incognito",
+        flag: "--incognito",
+    });
     let mut browsers = Vec::new();
     if count > 2 {
-        browsers.push(browser("chrome", "Chrome", (0..count - 2).map(profile).collect(), incognito));
+        browsers.push(browser(
+            "chrome",
+            "Chrome",
+            (0..count - 2).map(profile).collect(),
+            incognito,
+        ));
     }
     if count > 0 {
-        browsers.push(browser("firefox", "Firefox", vec![Profile { dir: Some("x".into()), name: "default".into(), ..Default::default() }], incognito));
+        browsers.push(browser(
+            "firefox",
+            "Firefox",
+            vec![Profile {
+                dir: Some("x".into()),
+                name: "default".into(),
+                ..Default::default()
+            }],
+            incognito,
+        ));
     }
     if count > 1 {
         browsers.push(browser("reg:Tool", "Tool", vec![Profile::default()], None));
@@ -559,8 +695,17 @@ mod tests {
     }
 
     fn with_rule(why: fn(Rule) -> Ask) -> Model {
-        let rule = Rule::new(Kind::Site, "github.com", Target::profile("chrome", "Profile 0"));
-        let mut m = Model::new(texts(Lang::En), Link::parse(URL).unwrap(), why(rule.clone()), vec![rule]);
+        let rule = Rule::new(
+            Kind::Site,
+            "github.com",
+            Target::profile("chrome", "Profile 0"),
+        );
+        let mut m = Model::new(
+            texts(Lang::En),
+            Link::parse(URL).unwrap(),
+            why(rule.clone()),
+            vec![rule],
+        );
         let (c, s) = sample(5);
         m.set_catalog(c, &s, None);
         m
@@ -569,9 +714,17 @@ mod tests {
     #[test]
     fn names_and_clashes() {
         let m = model(7);
-        let names: Vec<_> = m.rows.iter().map(|r| (r.name.as_str(), r.detail.as_str())).collect();
+        let names: Vec<_> = m
+            .rows
+            .iter()
+            .map(|r| (r.name.as_str(), r.detail.as_str()))
+            .collect();
         assert_eq!(names[0], ("Work", "Chrome"));
-        assert_eq!(names[1], ("Home", "Chrome \u{b7} Profile 1"), "no email, so the folder");
+        assert_eq!(
+            names[1],
+            ("Home", "Chrome \u{b7} Profile 1"),
+            "no email, so the folder"
+        );
         assert_eq!(names[4], ("Home", "Chrome \u{b7} person4@example.test"));
         assert_eq!(names[5], ("Firefox", "default"));
         assert_eq!(names[6], ("Tool", ""));
@@ -582,7 +735,10 @@ mod tests {
     fn last_used_is_preselected() {
         let (c, s) = sample(6);
         let mut m = model(0);
-        let last = Target { private: true, ..Target::profile("firefox", "x") };
+        let last = Target {
+            private: true,
+            ..Target::profile("firefox", "x")
+        };
         m.set_catalog(c.clone(), &s, Some(&last));
         assert_eq!(m.selected, 4);
         m.set_catalog(c, &s, Some(&Target::browser("gone")));
@@ -592,12 +748,30 @@ mod tests {
     #[test]
     fn picking() {
         let mut m = model(6);
-        assert_eq!(m.key(Key::Pick(2)), Action::Open { row: 2, private: false });
+        assert_eq!(
+            m.key(Key::Pick(2)),
+            Action::Open {
+                row: 2,
+                private: false
+            }
+        );
         assert_eq!(m.key(Key::Pick(6)), Action::None);
         m.selected = 0;
         m.key(Key::Down);
-        assert_eq!(m.key(Key::Enter), Action::Open { row: 1, private: false });
-        assert_eq!(m.key(Key::Private), Action::Open { row: 1, private: true });
+        assert_eq!(
+            m.key(Key::Enter),
+            Action::Open {
+                row: 1,
+                private: false
+            }
+        );
+        assert_eq!(
+            m.key(Key::Private),
+            Action::Open {
+                row: 1,
+                private: true
+            }
+        );
         assert_eq!(m.key(Key::End), Action::Redraw);
         assert_eq!(m.selected, 5);
         assert_eq!(m.key(Key::Private), Action::None, "no private mode here");
@@ -624,7 +798,17 @@ mod tests {
         }
         assert_eq!(
             seen,
-            [Id::List, Id::Private(0), Id::Always, Id::Copy, Id::Rules, Id::Update, Id::Close, Id::Expand, Id::Strip(0)]
+            [
+                Id::List,
+                Id::Private(0),
+                Id::Always,
+                Id::Copy,
+                Id::Rules,
+                Id::Update,
+                Id::Close,
+                Id::Expand,
+                Id::Strip(0)
+            ]
         );
         m.key(Key::Tab { back: true });
         assert_eq!(m.focus, Id::Strip(0));
@@ -634,7 +818,13 @@ mod tests {
         m.key(Key::Right);
         m.key(Key::Down);
         assert_eq!(m.focus, Id::Private(1));
-        assert_eq!(m.key(Key::Enter), Action::Open { row: 1, private: true });
+        assert_eq!(
+            m.key(Key::Enter),
+            Action::Open {
+                row: 1,
+                private: true
+            }
+        );
         m.key(Key::End);
         assert_eq!(m.focus, Id::List, "the last row has no private button");
     }
@@ -645,11 +835,20 @@ mod tests {
         let target = m.target(0, false);
         assert_eq!(m.new_rule(&target), None);
         m.key(Key::Always);
-        assert_eq!(m.new_rule(&target), Some(Rule::new(Kind::Site, "github.com", target)));
+        assert_eq!(
+            m.new_rule(&target),
+            Some(Rule::new(Kind::Site, "github.com", target))
+        );
         m.focus = Id::Always;
         m.key(Key::Space);
         assert!(!m.always);
-        assert_eq!(m.key(Key::Enter), Action::Open { row: 0, private: false });
+        assert_eq!(
+            m.key(Key::Enter),
+            Action::Open {
+                row: 0,
+                private: false
+            }
+        );
     }
 
     #[test]
@@ -660,9 +859,19 @@ mod tests {
         assert_eq!(m.note().unwrap(), m.texts.resolving);
         assert_eq!(m.press(Id::Always), Action::None);
         assert!(!m.always && !m.stops().contains(&Id::Always));
-        assert_eq!(m.key(Key::Pick(0)), Action::Open { row: 0, private: false }, "browsers stay usable");
+        assert_eq!(
+            m.key(Key::Pick(0)),
+            Action::Open {
+                row: 0,
+                private: false
+            },
+            "browsers stay usable"
+        );
         m.resolved(Some("https://www.work.example/page"));
-        assert_eq!((m.address.host.as_str(), m.site.as_str()), ("www.work.example", "work.example"));
+        assert_eq!(
+            (m.address.host.as_str(), m.site.as_str()),
+            ("www.work.example", "work.example")
+        );
         assert!(m.note().unwrap().contains("mail filter"));
         assert_eq!(m.press(Id::Always), Action::Redraw);
         assert_eq!(m.link.url(), MIMECAST);
@@ -680,7 +889,10 @@ mod tests {
     #[test]
     fn an_existing_rule_is_shown_and_replaced() {
         let mut m = with_rule(|_| Ask::Bypassed);
-        assert_eq!(m.rule_note().unwrap(), "Your rule opens github.com in Chrome \u{2014} Work.");
+        assert_eq!(
+            m.rule_note().unwrap(),
+            "Your rule opens github.com in Chrome \u{2014} Work."
+        );
         m.key(Key::Always);
         assert!(m.rule_note().unwrap().contains("will replace"));
         assert!(m.strips().is_empty());
@@ -688,26 +900,47 @@ mod tests {
 
     #[test]
     fn problems_are_explained() {
-        let m = with_rule(|rule| Ask::TargetMissing { rule, missing: Missing::Browser });
+        let m = with_rule(|rule| Ask::TargetMissing {
+            rule,
+            missing: Missing::Browser,
+        });
         assert!(m.strips()[0].error && m.strips()[0].text.contains("github.com in Chrome"));
         assert_eq!(m.rule_note(), None);
-        let refused = LaunchError::Refused { exe: "x".into(), reason: "%1 is not a program.\r\n".into() };
+        let refused = LaunchError::Refused {
+            exe: "x".into(),
+            reason: "%1 is not a program.\r\n".into(),
+        };
         let mut m = model(3);
         m.open_failed("Work, Chrome".into(), refused);
-        assert_eq!(m.strips()[0].text, "Couldn't open Work, Chrome. Work, Chrome is not a program.");
+        assert_eq!(
+            m.strips()[0].text,
+            "Couldn't open Work, Chrome. Work, Chrome is not a program."
+        );
         let mut m = model(0);
         assert!(m.strips()[0].settings);
         assert_eq!(m.press(Id::Strip(0)), Action::Settings);
         assert_eq!(m.press(Id::Always), Action::None);
-        m.next(Link::parse("https://b.test").unwrap(), Ask::NoRule, vec![], None);
+        m.next(
+            Link::parse("https://b.test").unwrap(),
+            Ask::NoRule,
+            vec![],
+            None,
+        );
         assert_eq!(m.address.host, "b.test");
     }
 
     #[test]
     fn redirectors_are_not_called_mail_filters() {
         let note = |url| sample_model(texts(Lang::En), url, 1).note();
-        assert_eq!(note("https://www.google.com/url?q=https://a.test/").unwrap(), "Goes through www.google.com first");
-        assert!(note("https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fa.test%2F").unwrap().contains("mail filter"));
+        assert_eq!(
+            note("https://www.google.com/url?q=https://a.test/").unwrap(),
+            "Goes through www.google.com first"
+        );
+        assert!(
+            note("https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fa.test%2F")
+                .unwrap()
+                .contains("mail filter")
+        );
         assert_eq!(note("https://a.test/"), None);
     }
 }

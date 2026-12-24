@@ -24,8 +24,17 @@ fn entries(exe: &Path) -> Vec<Entry> {
     let client = format!(r"{CLIENTS}\{APP_NAME}");
     let caps = format!(r"{client}\Capabilities");
     vec![
-        (class.clone(), vec![("", "Browser Picker URL".into()), ("URL Protocol", String::new())]),
-        (format!(r"{class}\shell\open\command"), vec![("", command.clone())]),
+        (
+            class.clone(),
+            vec![
+                ("", "Browser Picker URL".into()),
+                ("URL Protocol", String::new()),
+            ],
+        ),
+        (
+            format!(r"{class}\shell\open\command"),
+            vec![("", command.clone())],
+        ),
         (format!(r"{class}\DefaultIcon"), vec![("", icon.clone())]),
         (client.clone(), vec![("", DISPLAY_NAME.into())]),
         (format!(r"{client}\shell\open\command"), vec![("", command)]),
@@ -33,13 +42,22 @@ fn entries(exe: &Path) -> Vec<Entry> {
             caps.clone(),
             vec![
                 ("ApplicationName", DISPLAY_NAME.into()),
-                ("ApplicationDescription", "Choose which browser profile to open links in".into()),
+                (
+                    "ApplicationDescription",
+                    "Choose which browser profile to open links in".into(),
+                ),
                 ("ApplicationIcon", icon),
             ],
         ),
-        (format!(r"{caps}\URLAssociations"), vec![("http", PROG_ID.into()), ("https", PROG_ID.into())]),
+        (
+            format!(r"{caps}\URLAssociations"),
+            vec![("http", PROG_ID.into()), ("https", PROG_ID.into())],
+        ),
         // Last, because this is what makes Windows look at the rest.
-        (r"Software\RegisteredApplications".into(), vec![(APP_NAME, caps)]),
+        (
+            r"Software\RegisteredApplications".into(),
+            vec![(APP_NAME, caps)],
+        ),
     ]
 }
 
@@ -78,16 +96,40 @@ mod tests {
     fn same_entries_as_before() {
         let all = entries(Path::new(r"C:\A B\current\browser_picker.exe"));
         let get = |key: &str, name: &str| {
-            all.iter().find(|(k, _)| k == key).and_then(|(_, v)| v.iter().find(|(n, _)| *n == name)).map(|(_, v)| v.as_str())
+            all.iter()
+                .find(|(k, _)| k == key)
+                .and_then(|(_, v)| v.iter().find(|(n, _)| *n == name))
+                .map(|(_, v)| v.as_str())
         };
         let cmd = Some(r#""C:\A B\current\browser_picker.exe" "%1""#);
-        assert_eq!(get(r"Software\Classes\BrowserPickerURL\shell\open\command", ""), cmd);
-        assert_eq!(get(r"Software\Clients\StartMenuInternet\BrowserPicker\shell\open\command", ""), cmd);
-        assert_eq!(get(r"Software\Classes\BrowserPickerURL", "URL Protocol"), Some(""));
-        assert_eq!(get(r"Software\Classes\BrowserPickerURL\DefaultIcon", ""), Some(r"C:\A B\current\browser_picker.exe,0"));
+        assert_eq!(
+            get(r"Software\Classes\BrowserPickerURL\shell\open\command", ""),
+            cmd
+        );
+        assert_eq!(
+            get(
+                r"Software\Clients\StartMenuInternet\BrowserPicker\shell\open\command",
+                ""
+            ),
+            cmd
+        );
+        assert_eq!(
+            get(r"Software\Classes\BrowserPickerURL", "URL Protocol"),
+            Some("")
+        );
+        assert_eq!(
+            get(r"Software\Classes\BrowserPickerURL\DefaultIcon", ""),
+            Some(r"C:\A B\current\browser_picker.exe,0")
+        );
         let caps = r"Software\Clients\StartMenuInternet\BrowserPicker\Capabilities";
-        assert_eq!(get(r"Software\RegisteredApplications", "BrowserPicker"), Some(caps));
-        assert_eq!(get(&format!(r"{caps}\URLAssociations"), "https"), Some("BrowserPickerURL"));
+        assert_eq!(
+            get(r"Software\RegisteredApplications", "BrowserPicker"),
+            Some(caps)
+        );
+        assert_eq!(
+            get(&format!(r"{caps}\URLAssociations"), "https"),
+            Some("BrowserPickerURL")
+        );
         assert_eq!(all.len(), 8);
     }
 }

@@ -1,9 +1,9 @@
 //! Detecting whether Browser Picker actually holds the http/https association,
 //! and getting the user to the one place Windows lets them change it.
 
+use crate::registry::{Hive, Registry, Windows};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use crate::registry::{Hive, Registry, Windows};
 use windows::core::{HSTRING, PCWSTR};
 
 pub const PROG_ID: &str = "BrowserPickerURL";
@@ -45,8 +45,15 @@ fn user_choice(scheme: &str) -> Option<String> {
 /// Browser Picker cannot appear in the Default Apps list at all.
 pub fn is_registered() -> bool {
     let reg = Windows::new();
-    reg.string(Hive::User, &format!(r"Software\Classes\{PROG_ID}\shell\open\command"), "").is_some()
-        && reg.string(Hive::User, r"Software\RegisteredApplications", APP_NAME).is_some()
+    reg.string(
+        Hive::User,
+        &format!(r"Software\Classes\{PROG_ID}\shell\open\command"),
+        "",
+    )
+    .is_some()
+        && reg
+            .string(Hive::User, r"Software\RegisteredApplications", APP_NAME)
+            .is_some()
 }
 
 /// Pure decision table, split out from the registry reads so it can be tested.
@@ -107,7 +114,11 @@ pub fn current_default_name() -> Option<String> {
     }
     let reg = Windows::new();
     let friendly = reg
-        .string(Hive::Classes, &format!(r"{prog_id}\Application"), "ApplicationName")
+        .string(
+            Hive::Classes,
+            &format!(r"{prog_id}\Application"),
+            "ApplicationName",
+        )
         .filter(|n| !n.starts_with('@'))
         .or_else(|| reg.string(Hive::Classes, &prog_id, ""));
     Some(friendly.unwrap_or(prog_id))

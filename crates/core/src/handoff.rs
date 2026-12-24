@@ -22,8 +22,8 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AllowSetForegroundWindow, FindWindowExW, GetWindowThreadProcessId, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
-    WM_COPYDATA,
+    AllowSetForegroundWindow, FindWindowExW, GetWindowThreadProcessId, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, WM_COPYDATA,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -72,7 +72,10 @@ pub fn claim(link: &Link) -> Claim {
 /// do not take each other's links.
 fn lock_name() -> String {
     let exe = std::env::current_exe().unwrap_or_default();
-    format!(r"Local\Highbough.BrowserPicker.Popup.{:016x}", crate::store::fnv(&exe.to_string_lossy().to_lowercase()))
+    format!(
+        r"Local\Highbough.BrowserPicker.Popup.{:016x}",
+        crate::store::fnv(&exe.to_string_lossy().to_lowercase())
+    )
 }
 
 /// The open popup, if it belongs to this same program: another program could
@@ -82,8 +85,11 @@ fn popup_window() -> Option<HWND> {
     let class = HSTRING::from(CLASS_NAME);
     let mut after = None;
     loop {
-        let window = unsafe { FindWindowExW(None, after, &class, PCWSTR::null()) }.ok().filter(|w| !w.is_invalid())?;
-        if program_of(window).is_some_and(|p| p.as_os_str().eq_ignore_ascii_case(ours.as_os_str())) {
+        let window = unsafe { FindWindowExW(None, after, &class, PCWSTR::null()) }
+            .ok()
+            .filter(|w| !w.is_invalid())?;
+        if program_of(window).is_some_and(|p| p.as_os_str().eq_ignore_ascii_case(ours.as_os_str()))
+        {
             return Some(window);
         }
         after = Some(window);
@@ -98,19 +104,31 @@ fn process_id(window: HWND) -> u32 {
 
 fn program_of(window: HWND) -> Option<PathBuf> {
     unsafe {
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id(window)).ok()?;
+        let process =
+            OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process_id(window)).ok()?;
         let mut buf = vec![0u16; 32 * 1024];
         let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
+        let ok = QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(buf.as_mut_ptr()),
+            &mut len,
+        );
         let _ = CloseHandle(process);
         ok.ok()?;
-        Some(PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])))
+        Some(PathBuf::from(String::from_utf16_lossy(
+            &buf[..len as usize],
+        )))
     }
 }
 
 fn send(window: HWND, link: &Link) -> bool {
     let bytes = link.url().as_bytes();
-    let data = COPYDATASTRUCT { dwData: LINK, cbData: bytes.len() as u32, lpData: bytes.as_ptr() as *mut _ };
+    let data = COPYDATASTRUCT {
+        dwData: LINK,
+        cbData: bytes.len() as u32,
+        lpData: bytes.as_ptr() as *mut _,
+    };
     let mut taken = 0usize;
     unsafe {
         // The click gave this process the right to come to the front; pass it on.
@@ -138,7 +156,8 @@ pub unsafe fn receive(lparam: LPARAM) -> Option<Link> {
     if data.lpData.is_null() || data.cbData as usize > MAX_BYTES {
         return None;
     }
-    let bytes = unsafe { std::slice::from_raw_parts(data.lpData as *const u8, data.cbData as usize) };
+    let bytes =
+        unsafe { std::slice::from_raw_parts(data.lpData as *const u8, data.cbData as usize) };
     accept(data.dwData, bytes)
 }
 
@@ -155,7 +174,10 @@ mod tests {
 
     #[test]
     fn only_web_links_are_accepted() {
-        assert_eq!(accept(LINK, b"https://a.com/x").unwrap().url(), "https://a.com/x");
+        assert_eq!(
+            accept(LINK, b"https://a.com/x").unwrap().url(),
+            "https://a.com/x"
+        );
         assert!(accept(LINK + 1, b"https://a.com/x").is_none());
         for bad in [&b"--incognito"[..], b"file:///c:/x", b"", b"\xff\xfe"] {
             assert!(accept(LINK, bad).is_none());
@@ -185,14 +207,35 @@ mod tests {
         let second = Link::parse("https://second.test/?a=1&b=\u{e9}").unwrap();
         let (tell, told) = std::sync::mpsc::channel();
         let popup = std::thread::spawn(move || unsafe {
-            let Claim::Ours(guard) = claim(&first) else { panic!("nobody else is open") };
+            let Claim::Ours(guard) = claim(&first) else {
+                panic!("nobody else is open")
+            };
             // Slower than the second click, as a real window is.
-            tell.send(windows::Win32::System::Threading::GetCurrentThreadId()).unwrap();
+            tell.send(windows::Win32::System::Threading::GetCurrentThreadId())
+                .unwrap();
             std::thread::sleep(Duration::from_millis(120));
             let class = HSTRING::from(CLASS_NAME);
-            let wc = WNDCLASSW { lpfnWndProc: Some(proc), lpszClassName: PCWSTR(class.as_ptr()), ..Default::default() };
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(proc),
+                lpszClassName: PCWSTR(class.as_ptr()),
+                ..Default::default()
+            };
             RegisterClassW(&wc);
-            CreateWindowExW(WINDOW_EX_STYLE(0), &class, None, WINDOW_STYLE(0), 0, 0, 0, 0, None, None, None, None).unwrap();
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                &class,
+                None,
+                WINDOW_STYLE(0),
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 DispatchMessageW(&msg);
@@ -204,6 +247,9 @@ mod tests {
         assert_eq!(*GOT.lock().unwrap(), [second.url()]);
         unsafe { PostThreadMessageW(thread, WM_QUIT, WPARAM(0), LPARAM(0)).unwrap() };
         popup.join().unwrap();
-        assert!(matches!(claim(&second), Claim::Ours(_)), "closed, so the next link opens its own");
+        assert!(
+            matches!(claim(&second), Claim::Ours(_)),
+            "closed, so the next link opens its own"
+        );
     }
 }

@@ -38,9 +38,13 @@ pub fn run(request: &Request, store: &Store, roots: &Roots) -> Result<(), NotSho
 /// Someone who only ever sees the popup would never hear of a new version:
 /// the settings app, which knows how to look, is asked to once a day.
 fn look_for_updates(store: &Store) {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     // Noted first: if that fails, it would be asked on every link.
-    if due(store.state().value.update_checked, now) && store.update_state(|s| s.update_checked = Some(now)).is_ok() {
+    if due(store.state().value.update_checked, now)
+        && store.update_state(|s| s.update_checked = Some(now)).is_ok()
+    {
         let _ = launch::check_for_updates();
     }
 }

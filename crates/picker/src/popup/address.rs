@@ -23,22 +23,44 @@ impl Address {
         // An international name is shown the way browsers show a suspicious
         // one: `xn--...` cannot be mistaken for the name it imitates.
         let host = ascii_host(link.effective_host());
-        let host = if host.contains(':') { format!("[{host}]") } else { plain(&host) };
+        let host = if host.contains(':') {
+            format!("[{host}]")
+        } else {
+            plain(&host)
+        };
         let known_page = !link.destination().is_some_and(|d| d.host_only);
-        let full = if known_page { plain(link.effective_url()) } else { format!("https://{host}/") };
-        let rest = if known_page { plain(after_host(link.effective_url())) } else { String::new() };
-        Address { main: main_domain(&host), host, rest: if rest == "/" { String::new() } else { rest }, full }
+        let full = if known_page {
+            plain(link.effective_url())
+        } else {
+            format!("https://{host}/")
+        };
+        let rest = if known_page {
+            plain(after_host(link.effective_url()))
+        } else {
+            String::new()
+        };
+        Address {
+            main: main_domain(&host),
+            host,
+            rest: if rest == "/" { String::new() } else { rest },
+            full,
+        }
     }
 }
 
 /// Everything after the host name: `:8443/path?query`.
 fn after_host(url: &str) -> &str {
-    let rest = url.split_once(':').map_or(url, |(_, r)| r).trim_start_matches(['/', '\\']);
+    let rest = url
+        .split_once(':')
+        .map_or(url, |(_, r)| r)
+        .trim_start_matches(['/', '\\']);
     let end = rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len());
     let user = rest[..end].rfind('@').map_or(0, |i| i + 1);
     let v6 = rest[user..end].rfind(']').map_or(0, |i| i + 1);
     let from = user + v6;
-    rest[from..end].find(':').map_or(&rest[end..], |port| &rest[from + port..])
+    rest[from..end]
+        .find(':')
+        .map_or(&rest[end..], |port| &rest[from + port..])
 }
 
 /// Escapes characters that would hide or rearrange what is on screen, and
@@ -129,19 +151,34 @@ const SHARED: &[(&str, &str)] = &[
 fn main_domain(host: &str) -> Range<usize> {
     let whole = 0..host.len();
     // An address in numbers has no owner's name in it.
-    if host.starts_with('[') || host.rsplit('.').next().is_none_or(|l| l.bytes().all(|b| b.is_ascii_digit())) {
+    if host.starts_with('[')
+        || host
+            .rsplit('.')
+            .next()
+            .is_none_or(|l| l.bytes().all(|b| b.is_ascii_digit()))
+    {
         return whole;
     }
     let dots: Vec<usize> = host.match_indices('.').map(|(i, _)| i).collect();
     let label = |back: usize| -> &str {
-        let end = if back == 0 { host.len() } else { dots[dots.len() - back] };
-        let start = if back < dots.len() { dots[dots.len() - 1 - back] + 1 } else { 0 };
+        let end = if back == 0 {
+            host.len()
+        } else {
+            dots[dots.len() - back]
+        };
+        let start = if back < dots.len() {
+            dots[dots.len() - 1 - back] + 1
+        } else {
+            0
+        };
         &host[start..end]
     };
     if dots.len() < 2 {
         return whole;
     }
-    let shared = SHARED.iter().any(|(top, seconds)| *top == label(0) && seconds.split(' ').any(|s| s == label(1)));
+    let shared = SHARED
+        .iter()
+        .any(|(top, seconds)| *top == label(0) && seconds.split(' ').any(|s| s == label(1)));
     let labels = if shared { 3 } else { 2 };
     match dots.len().checked_sub(labels) {
         Some(i) => dots[i] + 1..host.len(),
@@ -161,15 +198,45 @@ mod tests {
     #[test]
     fn the_owner_is_picked_out() {
         for (url, host, main, rest) in [
-            ("https://github.com/a/b?c=1#d", "github.com", "github.com", "/a/b?c=1#d"),
-            ("https://www.github.com/", "www.github.com", "github.com", ""),
-            ("https://github.com.login.evil.test/x", "github.com.login.evil.test", "evil.test", "/x"),
+            (
+                "https://github.com/a/b?c=1#d",
+                "github.com",
+                "github.com",
+                "/a/b?c=1#d",
+            ),
+            (
+                "https://www.github.com/",
+                "www.github.com",
+                "github.com",
+                "",
+            ),
+            (
+                "https://github.com.login.evil.test/x",
+                "github.com.login.evil.test",
+                "evil.test",
+                "/x",
+            ),
             ("https://news.bbc.co.uk", "news.bbc.co.uk", "bbc.co.uk", ""),
             ("https://co.uk/", "co.uk", "co.uk", ""),
             ("https://paypal.abc.de/", "paypal.abc.de", "abc.de", ""),
-            ("https://github.evil.github.io/", "github.evil.github.io", "evil.github.io", ""),
-            ("http://localhost:3000/x", "localhost", "localhost", ":3000/x"),
-            ("http://192.168.0.1:8080/", "192.168.0.1", "192.168.0.1", ":8080/"),
+            (
+                "https://github.evil.github.io/",
+                "github.evil.github.io",
+                "evil.github.io",
+                "",
+            ),
+            (
+                "http://localhost:3000/x",
+                "localhost",
+                "localhost",
+                ":3000/x",
+            ),
+            (
+                "http://192.168.0.1:8080/",
+                "192.168.0.1",
+                "192.168.0.1",
+                ":8080/",
+            ),
             ("http://[::1]:80/a", "[::1]", "[::1]", ":80/a"),
         ] {
             assert_eq!(shown(url), (host.into(), main.into(), rest.into()), "{url}");
@@ -180,20 +247,34 @@ mod tests {
     fn tricks_do_not_work() {
         // A user name that looks like a site is not shown as one.
         assert_eq!(shown("https://github.com@evil.test/x").0, "evil.test");
-        assert_eq!(shown("https://github.com:x@evil.test:8/x"), ("evil.test".into(), "evil.test".into(), ":8/x".into()));
+        assert_eq!(
+            shown("https://github.com:x@evil.test:8/x"),
+            ("evil.test".into(), "evil.test".into(), ":8/x".into())
+        );
         assert_eq!(shown(r"https://good.test\@evil.test/x").0, "good.test");
         // Names that imitate others, and names that are already encoded.
-        assert!(shown("https://\u{433}ithub.com/").0.starts_with("xn--ithub-"));
+        assert!(
+            shown("https://\u{433}ithub.com/")
+                .0
+                .starts_with("xn--ithub-")
+        );
         assert_eq!(shown("https://xn--mller-kva.de/").0, "xn--mller-kva.de");
         // Text that would be drawn backwards or not at all.
-        assert_eq!(shown("https://a.test/x\u{202e}gpj.exe").2, "/x%E2%80%AEgpj.exe");
+        assert_eq!(
+            shown("https://a.test/x\u{202e}gpj.exe").2,
+            "/x%E2%80%AEgpj.exe"
+        );
     }
 
     #[test]
     fn only_the_site_is_known() {
-        let link = Link::parse("https://url.uk.m.mimecastprotect.com/s/abc?domain=work.example").unwrap();
+        let link =
+            Link::parse("https://url.uk.m.mimecastprotect.com/s/abc?domain=work.example").unwrap();
         let a = Address::of(&link);
-        assert_eq!((a.host.as_str(), a.rest.as_str(), a.full.as_str()), ("work.example", "", "https://work.example/"));
+        assert_eq!(
+            (a.host.as_str(), a.rest.as_str(), a.full.as_str()),
+            ("work.example", "", "https://work.example/")
+        );
     }
 
     #[test]

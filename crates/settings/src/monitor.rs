@@ -96,9 +96,14 @@ pub fn clamp_into(win: PxRect, work: PxRect) -> (i32, i32) {
 
 fn nearest_work_area(win: PxRect) -> Option<PxRect> {
     use windows::Win32::Foundation::RECT;
-    use windows::Win32::Graphics::Gdi::{MonitorFromRect, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromRect};
     unsafe {
-        let r = RECT { left: win.left, top: win.top, right: win.right, bottom: win.bottom };
+        let r = RECT {
+            left: win.left,
+            top: win.top,
+            right: win.right,
+            bottom: win.bottom,
+        };
         let hmon = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
         let mut mi = MONITORINFO {
             cbSize: std::mem::size_of::<MONITORINFO>() as u32,
@@ -108,7 +113,12 @@ fn nearest_work_area(win: PxRect) -> Option<PxRect> {
             return None;
         }
         let w = mi.rcWork;
-        Some(PxRect { left: w.left, top: w.top, right: w.right, bottom: w.bottom })
+        Some(PxRect {
+            left: w.left,
+            top: w.top,
+            right: w.right,
+            bottom: w.bottom,
+        })
     }
 }
 
@@ -169,9 +179,19 @@ impl FitToScreen {
 mod tests {
     use super::*;
 
-    const WORK: PxRect = PxRect { left: 0, top: 0, right: 1920, bottom: 1040 };
+    const WORK: PxRect = PxRect {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 1040,
+    };
     fn win(l: i32, t: i32, w: i32, h: i32) -> PxRect {
-        PxRect { left: l, top: t, right: l + w, bottom: t + h }
+        PxRect {
+            left: l,
+            top: t,
+            right: l + w,
+            bottom: t + h,
+        }
     }
 
     #[test]
@@ -196,7 +216,12 @@ mod tests {
     }
     #[test]
     fn secondary_monitor_with_negative_origin() {
-        let left = PxRect { left: -1920, top: 0, right: 0, bottom: 1080 };
+        let left = PxRect {
+            left: -1920,
+            top: 0,
+            right: 0,
+            bottom: 1080,
+        };
         assert_eq!(clamp_into(win(-100, 900, 400, 300), left), (-400, 780));
     }
     #[test]

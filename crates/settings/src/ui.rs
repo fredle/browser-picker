@@ -76,8 +76,15 @@ fn openables(settings: &Settings) -> Vec<Openable> {
     let choices = catalog.all();
     let mut out = Vec::new();
     for b in &catalog.browsers {
-        for c in choices.iter().filter(|c| c.target.browser == b.id && c.browser_name == b.name) {
-            out.push(Openable { label: c.label(), target: c.target.clone(), exe: Some(c.exe.clone()) });
+        for c in choices
+            .iter()
+            .filter(|c| c.target.browser == b.id && c.browser_name == b.name)
+        {
+            out.push(Openable {
+                label: c.label(),
+                target: c.target.clone(),
+                exe: Some(c.exe.clone()),
+            });
         }
         if let Some(mode) = b.private {
             out.push(Openable {
@@ -302,9 +309,10 @@ impl App {
         let target = &rule.target;
         match self.openables.iter().find(|o| o.target == *target) {
             Some(o) => o.label.clone(),
-            None if target.browser == CUSTOM => {
-                fill(t().rule_not_found, &[("name", target.dir.as_deref().unwrap_or(t().custom_browser))])
-            }
+            None if target.browser == CUSTOM => fill(
+                t().rule_not_found,
+                &[("name", target.dir.as_deref().unwrap_or(t().custom_browser))],
+            ),
             None => fill(t().rule_not_installed, &[("name", &target.browser)]),
         }
     }
@@ -419,8 +427,8 @@ impl App {
                 ui.add_space(6.0);
                 ui.label(
                     egui::RichText::new(t().older_windows)
-                    .color(theme::FG_DIM)
-                    .font(self.font(9.5, false)),
+                        .color(theme::FG_DIM)
+                        .font(self.font(9.5, false)),
                 );
             }
         });
@@ -507,8 +515,8 @@ impl App {
         ui.add_space(2.0);
         ui.label(
             egui::RichText::new(fill(t().rules_intro, &[("key", bypass::KEY_NAME)]))
-            .color(theme::FG_DIM)
-            .font(self.font(10.5, false)),
+                .color(theme::FG_DIM)
+                .font(self.font(10.5, false)),
         );
 
         ui.add_space(10.0);
@@ -531,7 +539,10 @@ impl App {
             .on_hover_text(t().unwrap_hover)
             .changed()
         {
-            if let Ok((saved, ())) = self.store.update_settings(|s| s.unwrap_wrapped_links = unwrap_enabled) {
+            if let Ok((saved, ())) = self
+                .store
+                .update_settings(|s| s.unwrap_wrapped_links = unwrap_enabled)
+            {
                 self.settings = saved;
             }
         }
@@ -754,12 +765,17 @@ impl App {
         if self.update_apply_error.is_some() || self.adv_error.is_some() {
             self.rate.bad_moment();
         } else if self.status.is_ok()
-            && self.rate.good_moment(&mut self.state.rate, &self.version, STORE_ID)
+            && self
+                .rate
+                .good_moment(&mut self.state.rate, &self.version, STORE_ID)
         {
             self.save_rate();
         }
         ui.add_space(10.0);
-        if self.rate.show(ui, &mut self.state.rate, STORE_ID, None, false) {
+        if self
+            .rate
+            .show(ui, &mut self.state.rate, STORE_ID, None, false)
+        {
             self.save_rate();
         }
         ui.horizontal(|ui| {
@@ -774,11 +790,14 @@ impl App {
                 }
                 self.feedback.link(ui);
                 if ui
-                    .add(egui::Button::new(
-                        egui::RichText::new(t().advanced)
-                            .color(theme::FG_DIM)
-                            .font(self.font(10.0, false)),
-                    ).frame(false))
+                    .add(
+                        egui::Button::new(
+                            egui::RichText::new(t().advanced)
+                                .color(theme::FG_DIM)
+                                .font(self.font(10.0, false)),
+                        )
+                        .frame(false),
+                    )
                     .on_hover_text(t().advanced_hover)
                     .clicked()
                 {
@@ -793,7 +812,10 @@ impl App {
 
     /// Changes the custom entries on disk and shows the result everywhere.
     fn change_custom(&mut self, change: impl FnOnce(&mut Vec<CustomBrowser>)) {
-        if let Ok((saved, ())) = self.store.update_settings(|s| change(&mut s.custom_browsers)) {
+        if let Ok((saved, ())) = self
+            .store
+            .update_settings(|s| change(&mut s.custom_browsers))
+        {
             self.settings = saved;
             self.openables = openables(&self.settings);
             self.form_target = 0;
@@ -801,7 +823,10 @@ impl App {
     }
 
     fn exe_of(&self, browser: &str) -> Option<std::path::PathBuf> {
-        self.openables.iter().find(|o| o.target.browser == browser).and_then(|o| o.exe.clone())
+        self.openables
+            .iter()
+            .find(|o| o.target.browser == browser)
+            .and_then(|o| o.exe.clone())
     }
 
     fn advanced_screen(&mut self, ui: &mut egui::Ui) {
@@ -814,8 +839,8 @@ impl App {
         ui.add_space(2.0);
         ui.label(
             egui::RichText::new(t().custom_intro)
-            .color(theme::FG_DIM)
-            .font(self.font(10.5, false)),
+                .color(theme::FG_DIM)
+                .font(self.font(10.5, false)),
         );
         ui.add_space(10.0);
 
@@ -934,15 +959,18 @@ impl App {
                 .desired_width(width)
                 .hint_text(fill(
                     t().flags_hint,
-                    &[("example", r#"--remote-debugging-port=9222 --user-data-dir="C:\chrome-debug""#)],
+                    &[(
+                        "example",
+                        r#"--remote-debugging-port=9222 --user-data-dir="C:\chrome-debug""#,
+                    )],
                 ))
                 .font(f.clone()),
         );
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(t().adv_note)
-            .color(theme::FG_DIM)
-            .font(self.font(9.5, false)),
+                .color(theme::FG_DIM)
+                .font(self.font(9.5, false)),
         );
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -1042,7 +1070,10 @@ fn install_fonts(ctx: &egui::Context) -> egui::FontFamily {
     for file in cjk {
         if let Ok(data) = std::fs::read(format!(r"C:\Windows\Fonts\{file}")) {
             let name = format!("cjk_{file}");
-            fonts.font_data.insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(data)));
+            fonts.font_data.insert(
+                name.clone(),
+                std::sync::Arc::new(egui::FontData::from_owned(data)),
+            );
             for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
                 fonts.families.entry(family).or_default().push(name.clone());
             }
@@ -1074,7 +1105,9 @@ fn install_fonts(ctx: &egui::Context) -> egui::FontFamily {
     } else {
         // Keep the "bold" family registered so feedback.rs never asks for a missing one.
         let base = fonts.families[&egui::FontFamily::Proportional].clone();
-        fonts.families.insert(egui::FontFamily::Name("bold".into()), base);
+        fonts
+            .families
+            .insert(egui::FontFamily::Name("bold".into()), base);
     }
 
     ctx.set_fonts(fonts);

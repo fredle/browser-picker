@@ -20,8 +20,8 @@
 //! Windows locale such as `"pt-BR"`); `None` follows Windows.
 
 use crate::theme;
-use eframe::egui;
 use browser_picker_core::state::RateState;
+use eframe::egui;
 
 /// Sessions with a good moment needed before the line first appears.
 pub const MIN_GOOD_SESSIONS: u32 = 3;
@@ -29,7 +29,8 @@ pub const MIN_GOOD_SESSIONS: u32 = 3;
 /// The Store's "write a review" page for `store_id`, when it looks like a
 /// real Store id (12 or 14 letters and digits).
 pub fn review_url(store_id: &str) -> Option<String> {
-    let valid = matches!(store_id.len(), 12 | 14) && store_id.chars().all(|c| c.is_ascii_alphanumeric());
+    let valid =
+        matches!(store_id.len(), 12 | 14) && store_id.chars().all(|c| c.is_ascii_alphanumeric());
     valid.then(|| format!("ms-windows-store://review/?ProductId={store_id}"))
 }
 
@@ -91,7 +92,9 @@ impl RatePrompt {
         lang: Option<&str>,
         busy: bool,
     ) -> bool {
-        let Some(url) = review_url(store_id) else { return false };
+        let Some(url) = review_url(store_id) else {
+            return false;
+        };
         if !self.visible || busy || state.closed {
             return false;
         }
@@ -100,7 +103,11 @@ impl RatePrompt {
         let mut changed = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            ui.label(egui::RichText::new(words.question).font(theme::small()).color(p.muted));
+            ui.label(
+                egui::RichText::new(words.question)
+                    .font(theme::small())
+                    .color(p.muted),
+            );
             if theme::link(ui, words.action, theme::small()).clicked() {
                 open(&url);
                 changed = true;
@@ -138,20 +145,76 @@ pub struct Words {
     pub dismiss: &'static str,
 }
 
-const EN: Words = Words { question: "Enjoying this?", action: "Rate it on the Store", dismiss: "Dismiss" };
-const DE: Words = Words { question: "Gefällt dir das?", action: "Im Store bewerten", dismiss: "Ausblenden" };
-const FR: Words = Words { question: "Ça vous plaît ?", action: "Donner un avis sur le Store", dismiss: "Masquer" };
-const ES: Words = Words { question: "¿Te gusta?", action: "Valóralo en la Store", dismiss: "Ocultar" };
-const IT: Words = Words { question: "Ti piace?", action: "Valutala nello Store", dismiss: "Nascondi" };
-const PT: Words = Words { question: "Está gostando?", action: "Avalie na Store", dismiss: "Ocultar" };
-const NL: Words = Words { question: "Bevalt het?", action: "Beoordeel in de Store", dismiss: "Verbergen" };
-const PL: Words = Words { question: "Podoba Ci się?", action: "Oceń w Sklepie", dismiss: "Ukryj" };
-const TR: Words = Words { question: "Beğendiniz mi?", action: "Store'da değerlendirin", dismiss: "Gizle" };
-const RU: Words = Words { question: "Нравится?", action: "Оставить отзыв в Store", dismiss: "Скрыть" };
-const JA: Words = Words { question: "気に入りましたか？", action: "Storeでレビューする", dismiss: "閉じる" };
-const KO: Words = Words { question: "마음에 드시나요?", action: "스토어에서 리뷰 남기기", dismiss: "닫기" };
-const ZH_HANS: Words = Words { question: "用得还满意吗？", action: "在应用商店中评价", dismiss: "关闭" };
-const ZH_HANT: Words = Words { question: "使用還滿意嗎？", action: "在 Store 中評價", dismiss: "關閉" };
+const EN: Words = Words {
+    question: "Enjoying this?",
+    action: "Rate it on the Store",
+    dismiss: "Dismiss",
+};
+const DE: Words = Words {
+    question: "Gefällt dir das?",
+    action: "Im Store bewerten",
+    dismiss: "Ausblenden",
+};
+const FR: Words = Words {
+    question: "Ça vous plaît ?",
+    action: "Donner un avis sur le Store",
+    dismiss: "Masquer",
+};
+const ES: Words = Words {
+    question: "¿Te gusta?",
+    action: "Valóralo en la Store",
+    dismiss: "Ocultar",
+};
+const IT: Words = Words {
+    question: "Ti piace?",
+    action: "Valutala nello Store",
+    dismiss: "Nascondi",
+};
+const PT: Words = Words {
+    question: "Está gostando?",
+    action: "Avalie na Store",
+    dismiss: "Ocultar",
+};
+const NL: Words = Words {
+    question: "Bevalt het?",
+    action: "Beoordeel in de Store",
+    dismiss: "Verbergen",
+};
+const PL: Words = Words {
+    question: "Podoba Ci się?",
+    action: "Oceń w Sklepie",
+    dismiss: "Ukryj",
+};
+const TR: Words = Words {
+    question: "Beğendiniz mi?",
+    action: "Store'da değerlendirin",
+    dismiss: "Gizle",
+};
+const RU: Words = Words {
+    question: "Нравится?",
+    action: "Оставить отзыв в Store",
+    dismiss: "Скрыть",
+};
+const JA: Words = Words {
+    question: "気に入りましたか？",
+    action: "Storeでレビューする",
+    dismiss: "閉じる",
+};
+const KO: Words = Words {
+    question: "마음에 드시나요?",
+    action: "스토어에서 리뷰 남기기",
+    dismiss: "닫기",
+};
+const ZH_HANS: Words = Words {
+    question: "用得还满意吗？",
+    action: "在应用商店中评价",
+    dismiss: "关闭",
+};
+const ZH_HANT: Words = Words {
+    question: "使用還滿意嗎？",
+    action: "在 Store 中評價",
+    dismiss: "關閉",
+};
 
 /// The words for a language code or Windows locale name; `None` follows
 /// Windows. Unknown languages get English.
@@ -193,7 +256,10 @@ mod tests {
     const ID: &str = "9NBLGGH4NNS1";
 
     fn ready() -> RateState {
-        RateState { good_sessions: MIN_GOOD_SESSIONS - 1, ..Default::default() }
+        RateState {
+            good_sessions: MIN_GOOD_SESSIONS - 1,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -287,7 +353,8 @@ mod tests {
     #[test]
     fn all_fourteen_languages_have_words() {
         let codes = [
-            "en", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "tr", "ru", "ja", "ko", "zh-Hans", "zh-Hant",
+            "en", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "tr", "ru", "ja", "ko", "zh-Hans",
+            "zh-Hant",
         ];
         let mut seen = std::collections::HashSet::new();
         for code in codes {

@@ -74,7 +74,9 @@ impl Snapshot {
         let strips = m.strips();
         let mut nodes = Vec::new();
         let mut add = |id: Id, kind: Kind, name: String, key: &str| {
-            let Some((rect, visible)) = l.rect_of(id, scroll) else { return };
+            let Some((rect, visible)) = l.rect_of(id, scroll) else {
+                return;
+            };
             let focusable = stops.contains(&id) || matches!(id, Id::Row(_) | Id::Private(_));
             nodes.push(Node {
                 id,
@@ -94,23 +96,61 @@ impl Snapshot {
         add(Id::More, Kind::Text, m.more_text().unwrap_or_default(), "");
         add(Id::Close, Kind::Button, t.close.into(), "Esc");
         add(Id::Host, Kind::Text, m.address.host.clone(), "");
-        add(Id::Path, Kind::Text, if m.expanded { m.address.full.clone() } else { m.address.rest.clone() }, "");
-        add(Id::Expand, Kind::Button, if m.expanded { t.less } else { t.full_link }.into(), "");
+        add(
+            Id::Path,
+            Kind::Text,
+            if m.expanded {
+                m.address.full.clone()
+            } else {
+                m.address.rest.clone()
+            },
+            "",
+        );
+        add(
+            Id::Expand,
+            Kind::Button,
+            if m.expanded { t.less } else { t.full_link }.into(),
+            "",
+        );
         add(Id::Note, Kind::Text, m.note().unwrap_or_default(), "");
         for (i, s) in strips.iter().enumerate() {
-            add(Id::Strip(i), if s.settings { Kind::Button } else { Kind::Text }, s.text.clone(), "");
+            add(
+                Id::Strip(i),
+                if s.settings { Kind::Button } else { Kind::Text },
+                s.text.clone(),
+                "",
+            );
         }
         add(Id::List, Kind::List, t.browsers.into(), "");
         for (i, r) in m.rows.iter().enumerate() {
-            let key = if i < 10 { ((i + 1) % 10).to_string() } else { String::new() };
+            let key = if i < 10 {
+                ((i + 1) % 10).to_string()
+            } else {
+                String::new()
+            };
             add(Id::Row(i), Kind::Item, r.spoken(), &key);
             if r.choice.private.is_some() {
-                add(Id::Private(i), Kind::Button, format!("{}: {}", t.open_private, r.spoken()), "P");
+                add(
+                    Id::Private(i),
+                    Kind::Button,
+                    format!("{}: {}", t.open_private, r.spoken()),
+                    "P",
+                );
             }
         }
         add(Id::Always, Kind::Check, m.always_text(&m.site), "A");
-        add(Id::RuleNote, Kind::Text, m.rule_note().unwrap_or_default(), "");
-        add(Id::Copy, Kind::Button, if m.copied { t.copied } else { t.copy_link }.into(), "Ctrl+C");
+        add(
+            Id::RuleNote,
+            Kind::Text,
+            m.rule_note().unwrap_or_default(),
+            "",
+        );
+        add(
+            Id::Copy,
+            Kind::Button,
+            if m.copied { t.copied } else { t.copy_link }.into(),
+            "Ctrl+C",
+        );
         add(Id::Rules, Kind::Button, t.rules_button.into(), "");
         add(Id::Update, Kind::Button, t.update_ready.into(), "");
         add(Id::Hint, Kind::Text, t.hint_shift.into(), "");
@@ -133,7 +173,11 @@ impl Snapshot {
         } else {
             Some(m.focus)
         };
-        Snapshot { title: m.title(), nodes, focus }
+        Snapshot {
+            title: m.title(),
+            nodes,
+            focus,
+        }
     }
 
     fn node(&self, id: Id) -> Option<&Node> {
@@ -141,7 +185,10 @@ impl Snapshot {
     }
 
     fn children(&self, of: Option<Id>) -> impl DoubleEndedIterator<Item = Id> + '_ {
-        self.nodes.iter().map(|n| n.id).filter(move |id| parent(*id) == of)
+        self.nodes
+            .iter()
+            .map(|n| n.id)
+            .filter(move |id| parent(*id) == of)
     }
 
     fn walk(&self, from: Option<Id>, to: NavigateDirection) -> Option<Option<Id>> {
@@ -164,8 +211,20 @@ impl Snapshot {
 }
 
 const PLAIN: [Id; 14] = [
-    Id::Title, Id::More, Id::Close, Id::Host, Id::Path, Id::Expand, Id::Note, Id::List, Id::Always, Id::RuleNote,
-    Id::Copy, Id::Rules, Id::Update, Id::Hint,
+    Id::Title,
+    Id::More,
+    Id::Close,
+    Id::Host,
+    Id::Path,
+    Id::Expand,
+    Id::Note,
+    Id::List,
+    Id::Always,
+    Id::RuleNote,
+    Id::Copy,
+    Id::Rules,
+    Id::Update,
+    Id::Hint,
 ];
 
 pub fn encode(id: Id) -> i32 {
@@ -173,7 +232,10 @@ pub fn encode(id: Id) -> i32 {
         Id::Strip(i) => 0x1000 + i as i32,
         Id::Row(i) => 0x10_0000 + i as i32,
         Id::Private(i) => 0x20_0000 + i as i32,
-        _ => PLAIN.iter().position(|p| *p == id).map_or(0, |i| i as i32 + 1),
+        _ => PLAIN
+            .iter()
+            .position(|p| *p == id)
+            .map_or(0, |i| i as i32 + 1),
     }
 }
 
@@ -203,7 +265,14 @@ impl Shared {
     }
 
     fn ask(&self, what: usize, id: Id) -> Result<()> {
-        unsafe { PostMessageW(Some(self.hwnd()), self.message, WPARAM(what), LPARAM(encode(id) as isize)) }
+        unsafe {
+            PostMessageW(
+                Some(self.hwnd()),
+                self.message,
+                WPARAM(what),
+                LPARAM(encode(id) as isize),
+            )
+        }
     }
 }
 
@@ -213,7 +282,11 @@ pub struct Uia(Arc<Shared>);
 
 impl Uia {
     pub fn new(window: HWND, message: u32) -> Uia {
-        Uia(Arc::new(Shared { window: window.0 as isize, message, now: Mutex::default() }))
+        Uia(Arc::new(Shared {
+            window: window.0 as isize,
+            message,
+            now: Mutex::default(),
+        }))
     }
 
     /// Answers `WM_GETOBJECT`.
@@ -231,23 +304,41 @@ impl Uia {
         let (focus, tick, selected) = {
             let now = self.0.now();
             let on = |s: &Snapshot, id| s.node(id).map(|n| n.on);
-            let selected = |s: &Snapshot| s.nodes.iter().find(|n| n.kind == Kind::Item && n.on).map(|n| n.id);
+            let selected = |s: &Snapshot| {
+                s.nodes
+                    .iter()
+                    .find(|n| n.kind == Kind::Item && n.on)
+                    .map(|n| n.id)
+            };
             (
                 now.focus.filter(|_| now.focus != old.focus),
                 on(&now, Id::Always).filter(|t| on(&old, Id::Always).is_some_and(|o| o != *t)),
                 selected(&now).filter(|_| selected(&now) != selected(&old)),
             )
         };
-        let element = |id| -> IRawElementProviderSimple { Element { shared: self.0.clone(), id }.into() };
+        let element = |id| -> IRawElementProviderSimple {
+            Element {
+                shared: self.0.clone(),
+                id,
+            }
+            .into()
+        };
         unsafe {
             if let Some(id) = selected {
-                let _ = UiaRaiseAutomationEvent(&element(id), UIA_SelectionItem_ElementSelectedEventId);
+                let _ =
+                    UiaRaiseAutomationEvent(&element(id), UIA_SelectionItem_ElementSelectedEventId);
             }
             if let Some(id) = focus {
                 let _ = UiaRaiseAutomationEvent(&element(id), UIA_AutomationFocusChangedEventId);
             }
             if let Some(on) = tick {
-                let state = |on| VARIANT::from(if on { ToggleState_On.0 } else { ToggleState_Off.0 });
+                let state = |on| {
+                    VARIANT::from(if on {
+                        ToggleState_On.0
+                    } else {
+                        ToggleState_Off.0
+                    })
+                };
                 let _ = UiaRaiseAutomationPropertyChangedEvent(
                     &element(Id::Always),
                     UIA_ToggleToggleStatePropertyId,
@@ -298,13 +389,21 @@ fn array_of_numbers(numbers: &[i32]) -> Result<*mut SAFEARRAY> {
 
 fn fragment(shared: &Arc<Shared>, id: Option<Id>) -> IRawElementProviderFragment {
     match id {
-        Some(id) => Element { shared: shared.clone(), id }.into(),
+        Some(id) => Element {
+            shared: shared.clone(),
+            id,
+        }
+        .into(),
         None => Root(shared.clone()).into(),
     }
 }
 
 /// The window itself.
-#[implement(IRawElementProviderSimple, IRawElementProviderFragment, IRawElementProviderFragmentRoot)]
+#[implement(
+    IRawElementProviderSimple,
+    IRawElementProviderFragment,
+    IRawElementProviderFragmentRoot
+)]
 struct Root(Arc<Shared>);
 
 impl IRawElementProviderSimple_Impl for Root_Impl {
@@ -333,7 +432,8 @@ impl IRawElementProviderSimple_Impl for Root_Impl {
 impl IRawElementProviderFragment_Impl for Root_Impl {
     fn Navigate(&self, to: NavigateDirection) -> Result<IRawElementProviderFragment> {
         let next = self.0.now().walk(None, to).flatten();
-        next.map(|id| fragment(&self.0, Some(id))).ok_or_else(Error::empty)
+        next.map(|id| fragment(&self.0, Some(id)))
+            .ok_or_else(Error::empty)
     }
 
     fn GetRuntimeId(&self) -> Result<*mut SAFEARRAY> {
@@ -359,7 +459,10 @@ impl IRawElementProviderFragment_Impl for Root_Impl {
 
 impl IRawElementProviderFragmentRoot_Impl for Root_Impl {
     fn ElementProviderFromPoint(&self, x: f64, y: f64) -> Result<IRawElementProviderFragment> {
-        let mut p = POINT { x: x as i32, y: y as i32 };
+        let mut p = POINT {
+            x: x as i32,
+            y: y as i32,
+        };
         unsafe { ScreenToClient(self.0.hwnd(), &mut p).ok()? };
         let now = self.0.now();
         // The smallest thing there: a button lies on its row, a row in the list.
@@ -375,7 +478,9 @@ impl IRawElementProviderFragmentRoot_Impl for Root_Impl {
 
     fn GetFocus(&self) -> Result<IRawElementProviderFragment> {
         let focus = self.0.now().focus;
-        focus.map(|id| fragment(&self.0, Some(id))).ok_or_else(Error::empty)
+        focus
+            .map(|id| fragment(&self.0, Some(id)))
+            .ok_or_else(Error::empty)
     }
 }
 
@@ -408,7 +513,10 @@ impl IRawElementProviderSimple_Impl for Element_Impl {
 
     fn GetPatternProvider(&self, pattern: UIA_PATTERN_ID) -> Result<IUnknown> {
         let kind = self.node()?.kind;
-        let me = Element { shared: self.shared.clone(), id: self.id };
+        let me = Element {
+            shared: self.shared.clone(),
+            id: self.id,
+        };
         match (pattern, kind) {
             (UIA_InvokePatternId, Kind::Button | Kind::Item) => IInvokeProvider::from(me).cast(),
             (UIA_TogglePatternId, Kind::Check) => IToggleProvider::from(me).cast(),
@@ -421,7 +529,13 @@ impl IRawElementProviderSimple_Impl for Element_Impl {
 
     fn GetPropertyValue(&self, property: UIA_PROPERTY_ID) -> Result<VARIANT> {
         let n = self.node()?;
-        let text = |s: &str| if s.is_empty() { VARIANT::default() } else { VARIANT::from(s) };
+        let text = |s: &str| {
+            if s.is_empty() {
+                VARIANT::default()
+            } else {
+                VARIANT::from(s)
+            }
+        };
         Ok(match property {
             UIA_NamePropertyId => VARIANT::from(n.name.as_str()),
             UIA_HelpTextPropertyId => text(&n.help),
@@ -456,7 +570,8 @@ impl IRawElementProviderSimple_Impl for Element_Impl {
 impl IRawElementProviderFragment_Impl for Element_Impl {
     fn Navigate(&self, to: NavigateDirection) -> Result<IRawElementProviderFragment> {
         let next = self.shared.now().walk(Some(self.id), to);
-        next.map(|id| fragment(&self.shared, id)).ok_or_else(Error::empty)
+        next.map(|id| fragment(&self.shared, id))
+            .ok_or_else(Error::empty)
     }
 
     fn GetRuntimeId(&self) -> Result<*mut SAFEARRAY> {
@@ -467,7 +582,12 @@ impl IRawElementProviderFragment_Impl for Element_Impl {
         let r = self.node()?.rect;
         let mut p = POINT { x: r.x, y: r.y };
         unsafe { ClientToScreen(self.shared.hwnd(), &mut p).ok()? };
-        Ok(UiaRect { left: p.x as f64, top: p.y as f64, width: r.w as f64, height: r.h as f64 })
+        Ok(UiaRect {
+            left: p.x as f64,
+            top: p.y as f64,
+            width: r.w as f64,
+            height: r.h as f64,
+        })
     }
 
     fn GetEmbeddedFragmentRoots(&self) -> Result<*mut SAFEARRAY> {
@@ -499,17 +619,31 @@ impl IToggleProvider_Impl for Element_Impl {
     }
 
     fn ToggleState(&self) -> Result<ToggleState> {
-        Ok(if self.node()?.on { ToggleState_On } else { ToggleState_Off })
+        Ok(if self.node()?.on {
+            ToggleState_On
+        } else {
+            ToggleState_Off
+        })
     }
 }
 
 impl ISelectionProvider_Impl for Element_Impl {
     fn GetSelection(&self) -> Result<*mut SAFEARRAY> {
-        let selected = self.shared.now().nodes.iter().find(|n| n.kind == Kind::Item && n.on).map(|n| n.id);
+        let selected = self
+            .shared
+            .now()
+            .nodes
+            .iter()
+            .find(|n| n.kind == Kind::Item && n.on)
+            .map(|n| n.id);
         unsafe {
             let array = SafeArrayCreateVector(VT_UNKNOWN, 0, selected.is_some() as u32);
             if let Some(id) = selected {
-                let item: IRawElementProviderSimple = Element { shared: self.shared.clone(), id }.into();
+                let item: IRawElementProviderSimple = Element {
+                    shared: self.shared.clone(),
+                    id,
+                }
+                .into();
                 SafeArrayPutElement(array, &0, item.as_raw())?;
             }
             Ok(array)
@@ -531,7 +665,11 @@ impl ISelectionItemProvider_Impl for Element_Impl {
     }
 
     fn AddToSelection(&self) -> Result<()> {
-        if self.node()?.on { Ok(()) } else { Err(E_INVALIDARG.into()) }
+        if self.node()?.on {
+            Ok(())
+        } else {
+            Err(E_INVALIDARG.into())
+        }
     }
 
     fn RemoveFromSelection(&self) -> Result<()> {
@@ -543,7 +681,11 @@ impl ISelectionItemProvider_Impl for Element_Impl {
     }
 
     fn SelectionContainer(&self) -> Result<IRawElementProviderSimple> {
-        Ok(Element { shared: self.shared.clone(), id: Id::List }.into())
+        Ok(Element {
+            shared: self.shared.clone(),
+            id: Id::List,
+        }
+        .into())
     }
 }
 
@@ -555,7 +697,10 @@ impl IScrollItemProvider_Impl for Element_Impl {
 
 #[cfg(test)]
 mod tests {
-    use super::super::layout::{Scale, layout, tests::{Fake, crowded}};
+    use super::super::layout::{
+        Scale, layout,
+        tests::{Fake, crowded},
+    };
     use super::*;
     use browser_picker_core::lang::Lang;
 
@@ -576,14 +721,23 @@ mod tests {
         }
         visit(&s, None, &mut seen);
         assert_eq!(seen.len(), s.nodes.len(), "everything is reachable");
-        assert!(s.nodes.iter().all(|n| !n.name.is_empty()), "everything has a name");
+        assert!(
+            s.nodes.iter().all(|n| !n.name.is_empty()),
+            "everything has a name"
+        );
         for id in seen {
             assert_eq!(decode(encode(id)), Some(id));
         }
         let row = s.node(Id::Row(0)).unwrap();
-        assert_eq!((row.name.as_str(), row.on, row.place), ("Work, Chrome", true, (1, 4)));
+        assert_eq!(
+            (row.name.as_str(), row.on, row.place),
+            ("Work, Chrome", true, (1, 4))
+        );
         assert_eq!(s.focus, Some(Id::Row(0)));
-        assert_eq!(s.walk(Some(Id::Private(0)), NavigateDirection_Parent), Some(Some(Id::Row(0))));
+        assert_eq!(
+            s.walk(Some(Id::Private(0)), NavigateDirection_Parent),
+            Some(Some(Id::Row(0)))
+        );
         assert_eq!(s.walk(None, NavigateDirection_Parent), None);
         assert_eq!((decode(0), decode(-5)), (None, None));
     }

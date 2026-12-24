@@ -31,7 +31,12 @@ fn title() -> egui::FontId {
     egui::FontId::new(20.0, theme::semibold())
 }
 
-fn primary_button<'a>(p: theme::Palette, text: &str, enabled: bool, width: f32) -> egui::Button<'a> {
+fn primary_button<'a>(
+    p: theme::Palette,
+    text: &str,
+    enabled: bool,
+    width: f32,
+) -> egui::Button<'a> {
     let label = egui::RichText::new(text)
         .family(theme::semibold())
         .size(15.0)
@@ -59,8 +64,15 @@ pub fn enabled() -> bool {
 enum State {
     #[default]
     Closed,
-    Gate { a: u32, b: u32, answer: String, wrong: bool },
-    Editing { error: Option<String> },
+    Gate {
+        a: u32,
+        b: u32,
+        answer: String,
+        wrong: bool,
+    },
+    Editing {
+        error: Option<String>,
+    },
     Sending(mpsc::Receiver<Result<(), String>>),
     Sent,
 }
@@ -121,7 +133,10 @@ fn gate_numbers() -> (u32, u32) {
 
 /// Whether `answer` is `a` times `b`, allowing spaces and thousands commas.
 pub fn gate_passes(a: u32, b: u32, answer: &str) -> bool {
-    let digits: String = answer.chars().filter(|c| !c.is_whitespace() && *c != ',').collect();
+    let digits: String = answer
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != ',')
+        .collect();
     digits.parse::<u32>().is_ok_and(|n| n == a * b)
 }
 
@@ -129,7 +144,10 @@ impl Feedback {
     /// For apps used by children: a grown-ups' link and a gate before the box.
     #[allow(dead_code)]
     pub fn grown_ups_only() -> Self {
-        Self { gated: true, ..Default::default() }
+        Self {
+            gated: true,
+            ..Default::default()
+        }
     }
 
     /// Words for a translated app; see `Texts`.
@@ -143,7 +161,11 @@ impl Feedback {
         if !enabled() {
             return;
         }
-        let label = if self.gated { "For grown-ups: what would make this better?" } else { self.texts.link };
+        let label = if self.gated {
+            "For grown-ups: what would make this better?"
+        } else {
+            self.texts.link
+        };
         let text = egui::RichText::new(label)
             .font(small())
             .color(ui.visuals().hyperlink_color);
@@ -163,7 +185,12 @@ impl Feedback {
             }
             self.state = if self.gated {
                 let (a, b) = gate_numbers();
-                State::Gate { a, b, answer: String::new(), wrong: false }
+                State::Gate {
+                    a,
+                    b,
+                    answer: String::new(),
+                    wrong: false,
+                }
             } else {
                 State::Editing { error: None }
             };
@@ -198,14 +225,19 @@ impl Feedback {
             .show(ctx, |ui| {
                 // Fits the window down to its minimum width.
                 ui.set_width((ui.ctx().content_rect().width() - 80.0).clamp(240.0, 380.0));
-                ui.label(
-                    egui::RichText::new(t.title)
-                        .font(title())
-                        .color(p.text),
-                );
+                ui.label(egui::RichText::new(t.title).font(title()).color(p.text));
                 ui.add_space(4.0);
-                if let State::Gate { a, b, answer, wrong } = &mut self.state {
-                    ui.label(egui::RichText::new("This is for grown-ups. Answer this first.").color(p.muted));
+                if let State::Gate {
+                    a,
+                    b,
+                    answer,
+                    wrong,
+                } = &mut self.state
+                {
+                    ui.label(
+                        egui::RichText::new("This is for grown-ups. Answer this first.")
+                            .color(p.muted),
+                    );
                     ui.add_space(12.0);
                     ui.label(egui::RichText::new(format!("What is {a} × {b}?")).color(p.text));
                     ui.add_space(6.0);
@@ -230,7 +262,11 @@ impl Feedback {
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         let ready = !answer.trim().is_empty();
-                        if ui.add(primary_button(p, "Continue", ready, 120.0)).clicked() || (enter && ready) {
+                        if ui
+                            .add(primary_button(p, "Continue", ready, 120.0))
+                            .clicked()
+                            || (enter && ready)
+                        {
                             gate_try = true;
                         }
                         if ui.add(secondary_button(p, "Cancel")).clicked() {
@@ -242,7 +278,10 @@ impl Feedback {
                 if let State::Sent = self.state {
                     ui.label(egui::RichText::new(t.thanks).color(p.muted));
                     ui.add_space(16.0);
-                    if ui.add(primary_button(p, t.close, true, ui.available_width())).clicked() {
+                    if ui
+                        .add(primary_button(p, t.close, true, ui.available_width()))
+                        .clicked()
+                    {
                         close = true;
                     }
                     return;
@@ -273,7 +312,10 @@ impl Feedback {
                     if ui.add(primary_button(p, label, ready, 120.0)).clicked() {
                         send = true;
                     }
-                    if ui.add_enabled(!sending, secondary_button(p, t.cancel)).clicked() {
+                    if ui
+                        .add_enabled(!sending, secondary_button(p, t.cancel))
+                        .clicked()
+                    {
                         close = true;
                     }
                 });
@@ -282,7 +324,14 @@ impl Feedback {
             close = true;
         }
 
-        if gate_try && let State::Gate { a, b, answer, wrong } = &mut self.state {
+        if gate_try
+            && let State::Gate {
+                a,
+                b,
+                answer,
+                wrong,
+            } = &mut self.state
+        {
             if gate_passes(*a, *b, answer) {
                 self.state = State::Editing { error: None };
             } else {

@@ -28,6 +28,8 @@ fn main() {
         // Browser Picker is made the default.
         browser_picker_core::default_browser::open_default_apps_settings();
     }
-    let link = (flag == Some("--rule")).then(|| args.get(1).cloned()).flatten();
+    let link = (flag == Some("--rule"))
+        .then(|| args.get(1).cloned())
+        .flatten();
     let _ = ui::run(link);
 }

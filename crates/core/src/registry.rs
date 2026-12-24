@@ -34,12 +34,18 @@ pub struct Windows {
 
 impl Windows {
     pub fn new() -> Self {
-        Self { redirect: std::env::var(REG_ENV).ok().filter(|s| !s.is_empty()) }
+        Self {
+            redirect: std::env::var(REG_ENV).ok().filter(|s| !s.is_empty()),
+        }
     }
 
     fn locate(&self, hive: Hive, path: &str) -> (HKEY, String, REG_SAM_FLAGS) {
         if let Some(root) = &self.redirect {
-            return (HKEY_CURRENT_USER, format!(r"{root}\{hive:?}\{path}"), KEY_READ);
+            return (
+                HKEY_CURRENT_USER,
+                format!(r"{root}\{hive:?}\{path}"),
+                KEY_READ,
+            );
         }
         let (key, sam) = match hive {
             Hive::User => (HKEY_CURRENT_USER, KEY_READ),
@@ -62,7 +68,14 @@ impl Windows {
         let key = self.open(hive, path)?;
         let (mut kind, mut bytes, mut len) = (REG_VALUE_TYPE::default(), [0u8; 4], 4u32);
         let ok = unsafe {
-            RegQueryValueExW(key.0, &HSTRING::from(name), None, Some(&mut kind), Some(bytes.as_mut_ptr()), Some(&mut len))
+            RegQueryValueExW(
+                key.0,
+                &HSTRING::from(name),
+                None,
+                Some(&mut kind),
+                Some(bytes.as_mut_ptr()),
+                Some(&mut len),
+            )
         };
         (ok == ERROR_SUCCESS && kind == REG_DWORD && len == 4).then(|| u32::from_le_bytes(bytes))
     }
@@ -87,9 +100,14 @@ impl Windows {
         }
         let key = Key(key);
         for (name, value) in values {
-            let bytes: Vec<u8> =
-                value.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
-            unsafe { RegSetValueExW(key.0, &HSTRING::from(*name), None, REG_SZ, Some(&bytes)).ok()? };
+            let bytes: Vec<u8> = value
+                .encode_utf16()
+                .chain([0])
+                .flat_map(u16::to_le_bytes)
+                .collect();
+            unsafe {
+                RegSetValueExW(key.0, &HSTRING::from(*name), None, REG_SZ, Some(&bytes)).ok()?
+            };
         }
         Ok(())
     }
@@ -106,7 +124,9 @@ impl Windows {
         let (root, path, _) = self.locate(Hive::User, path);
         let mut key = HKEY::default();
         unsafe {
-            if RegOpenKeyExW(root, &HSTRING::from(path), None, KEY_SET_VALUE, &mut key) == ERROR_SUCCESS {
+            if RegOpenKeyExW(root, &HSTRING::from(path), None, KEY_SET_VALUE, &mut key)
+                == ERROR_SUCCESS
+            {
                 let key = Key(key);
                 let _ = RegDeleteValueW(key.0, &HSTRING::from(name));
             }
@@ -140,7 +160,16 @@ impl Registry for Windows {
             let mut buf = [0u16; 256];
             let mut len = buf.len() as u32;
             let ok = unsafe {
-                RegEnumKeyExW(key.0, index, Some(PWSTR(buf.as_mut_ptr())), &mut len, None, None, None, None)
+                RegEnumKeyExW(
+                    key.0,
+                    index,
+                    Some(PWSTR(buf.as_mut_ptr())),
+                    &mut len,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
             };
             if ok != ERROR_SUCCESS {
                 break;
@@ -156,13 +185,29 @@ impl Registry for Windows {
         // RRF_RT_REG_SZ also expands and returns REG_EXPAND_SZ values.
         let mut size = 0u32;
         unsafe {
-            if RegGetValueW(key.0, None, &name, RRF_RT_REG_SZ, None, None, Some(&mut size)) != ERROR_SUCCESS {
+            if RegGetValueW(
+                key.0,
+                None,
+                &name,
+                RRF_RT_REG_SZ,
+                None,
+                None,
+                Some(&mut size),
+            ) != ERROR_SUCCESS
+            {
                 return None;
             }
             let mut buf = vec![0u16; size as usize / 2 + 1];
             let mut size = (buf.len() * 2) as u32;
-            if RegGetValueW(key.0, None, &name, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size))
-                != ERROR_SUCCESS
+            if RegGetValueW(
+                key.0,
+                None,
+                &name,
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr().cast()),
+                Some(&mut size),
+            ) != ERROR_SUCCESS
             {
                 return None;
             }
@@ -194,7 +239,8 @@ pub struct FakeRegistry {
 
 impl FakeRegistry {
     pub fn with(mut self, hive: Hive, path: &str, name: &str, value: &str) -> Self {
-        self.values.push((hive, path.into(), name.into(), value.into()));
+        self.values
+            .push((hive, path.into(), name.into(), value.into()));
         self
     }
 }
@@ -231,8 +277,14 @@ mod tests {
     #[test]
     fn commands() {
         for (command, exe) in [
-            (r#""C:\Program Files\A\a.exe" -- "%1""#, r"C:\Program Files\A\a.exe"),
-            (r"C:\Program Files\Internet Explorer\iexplore.exe", r"C:\Program Files\Internet Explorer\iexplore.exe"),
+            (
+                r#""C:\Program Files\A\a.exe" -- "%1""#,
+                r"C:\Program Files\A\a.exe",
+            ),
+            (
+                r"C:\Program Files\Internet Explorer\iexplore.exe",
+                r"C:\Program Files\Internet Explorer\iexplore.exe",
+            ),
             (r"C:\a b\X.EXE %1", r"C:\a b\X.EXE"),
         ] {
             assert_eq!(exe_of_command(command), Some(PathBuf::from(exe)));

@@ -39,7 +39,10 @@ use windows::core::HSTRING;
 
 fn main() -> ExitCode {
     // Lossy: an argument that is not Unicode cannot be a web link anyway.
-    let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     match route(&args, std::env::var_os(route::FIRST_RUN_ENV).is_some()) {
         Route::Link(link) => return open(link),
         Route::Hook(hook) => run_hook(hook),
@@ -51,7 +54,9 @@ fn main() -> ExitCode {
             }
         }
         Route::Status => report::print(&default_browser::report()),
-        Route::Check(text) => report::print(&report::check(&text, &Store::open(), &Roots::system())),
+        Route::Check(text) => {
+            report::print(&report::check(&text, &Store::open(), &Roots::system()))
+        }
         Route::Register => {
             if let Err(e) = registration::register() {
                 eprintln!("register failed: {e}");
@@ -104,7 +109,10 @@ fn open(link: Link) -> ExitCode {
     if shown.is_ok() || open_anywhere(&request.link, &store, &roots) {
         return ExitCode::SUCCESS;
     }
-    message(&fill(t().no_browser, &[("link", &shorten(request.link.url()))]), true);
+    message(
+        &fill(t().no_browser, &[("link", &shorten(request.link.url()))]),
+        true,
+    );
     ExitCode::FAILURE
 }
 
@@ -124,7 +132,11 @@ fn run_hook(hook: Hook) {
 }
 
 fn message(text: &str, error: bool) {
-    let icon = if error { MB_ICONERROR } else { MB_ICONINFORMATION };
+    let icon = if error {
+        MB_ICONERROR
+    } else {
+        MB_ICONINFORMATION
+    };
     unsafe {
         MessageBoxW(
             None,
@@ -141,4 +153,3 @@ fn shorten(text: &str) -> String {
         None => text.to_owned(),
     }
 }
-

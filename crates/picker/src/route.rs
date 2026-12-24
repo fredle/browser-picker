@@ -8,7 +8,9 @@ pub const FIRST_RUN_ENV: &str = "VELOPACK_FIRSTRUN";
 #[derive(Debug, PartialEq)]
 pub enum Route {
     Link(Link),
-    Settings { first_run: bool },
+    Settings {
+        first_run: bool,
+    },
     Hook(Hook),
     Status,
     Check(String),
@@ -69,7 +71,10 @@ mod tests {
     use super::*;
 
     fn go(args: &[&str]) -> Route {
-        route(&args.iter().map(|s| s.to_string()).collect::<Vec<_>>(), false)
+        route(
+            &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            false,
+        )
     }
 
     #[test]
@@ -79,7 +84,10 @@ mod tests {
         assert_eq!(go(&["--manage"]), Route::Settings { first_run: false });
         assert_eq!(go(&["-m"]), Route::Settings { first_run: false });
         assert_eq!(go(&["--status"]), Route::Status);
-        assert_eq!(go(&["--check", "https://a.com"]), Route::Check("https://a.com".into()));
+        assert_eq!(
+            go(&["--check", "https://a.com"]),
+            Route::Check("https://a.com".into())
+        );
         assert_eq!(go(&["--check"]), Route::Check(String::new()));
         assert_eq!(go(&["--register"]), Route::Register);
         assert_eq!(go(&["--unregister"]), Route::Unregister);
@@ -89,23 +97,53 @@ mod tests {
 
     #[test]
     fn velopack_hooks() {
-        assert_eq!(go(&["--veloapp-install", "0.2.0"]), Route::Hook(Hook::Installed));
-        assert_eq!(go(&["--veloapp-updated", "0.2.0"]), Route::Hook(Hook::Updated));
-        assert_eq!(go(&["--VeloApp-Obsolete", "0.2.0"]), Route::Hook(Hook::Obsolete));
-        assert_eq!(go(&["--veloapp-uninstall", "0.2.0"]), Route::Hook(Hook::Uninstalling));
-        assert!(matches!(go(&["--veloapp-uninstall"]), Route::UnknownOption(_)));
+        assert_eq!(
+            go(&["--veloapp-install", "0.2.0"]),
+            Route::Hook(Hook::Installed)
+        );
+        assert_eq!(
+            go(&["--veloapp-updated", "0.2.0"]),
+            Route::Hook(Hook::Updated)
+        );
+        assert_eq!(
+            go(&["--VeloApp-Obsolete", "0.2.0"]),
+            Route::Hook(Hook::Obsolete)
+        );
+        assert_eq!(
+            go(&["--veloapp-uninstall", "0.2.0"]),
+            Route::Hook(Hook::Uninstalling)
+        );
+        assert!(matches!(
+            go(&["--veloapp-uninstall"]),
+            Route::UnknownOption(_)
+        ));
     }
 
     #[test]
     fn links_and_what_is_not_one() {
-        assert_eq!(go(&["https://a.com/x"]), Route::Link(Link::parse("https://a.com/x").unwrap()));
+        assert_eq!(
+            go(&["https://a.com/x"]),
+            Route::Link(Link::parse("https://a.com/x").unwrap())
+        );
         // Only the first argument counts, whatever was smuggled in after it.
-        assert_eq!(go(&["https://a.com/x", "--uninstall"]), Route::Link(Link::parse("https://a.com/x").unwrap()));
-        assert_eq!(route(&["https://a.com/x".into()], true), Route::Link(Link::parse("https://a.com/x").unwrap()));
+        assert_eq!(
+            go(&["https://a.com/x", "--uninstall"]),
+            Route::Link(Link::parse("https://a.com/x").unwrap())
+        );
+        assert_eq!(
+            route(&["https://a.com/x".into()], true),
+            Route::Link(Link::parse("https://a.com/x").unwrap())
+        );
         assert_eq!(go(&[""]), Route::Settings { first_run: false });
-        assert_eq!(go(&["file:///C:/x.html"]), Route::BadLink("file:///C:/x.html".into()));
+        assert_eq!(
+            go(&["file:///C:/x.html"]),
+            Route::BadLink("file:///C:/x.html".into())
+        );
         assert_eq!(go(&["C:\\x.html"]), Route::BadLink("C:\\x.html".into()));
-        assert_eq!(go(&["--incognito"]), Route::UnknownOption("--incognito".into()));
+        assert_eq!(
+            go(&["--incognito"]),
+            Route::UnknownOption("--incognito".into())
+        );
         assert_eq!(go(&[" -x"]), Route::UnknownOption(" -x".into()));
     }
 }

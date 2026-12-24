@@ -37,7 +37,8 @@ impl Settings {
         let mut extra = value.as_object()?.clone();
         let mut skipped = 0;
         let settings = Settings {
-            unwrap_wrapped_links: field(&mut extra, "unwrap_wrapped_links", &mut skipped).unwrap_or(false),
+            unwrap_wrapped_links: field(&mut extra, "unwrap_wrapped_links", &mut skipped)
+                .unwrap_or(false),
             custom_browsers: list(&mut extra, "custom_browsers", &mut skipped),
             hidden: list(&mut extra, "hidden", &mut skipped),
             order: list(&mut extra, "order", &mut skipped),
@@ -49,7 +50,11 @@ impl Settings {
     pub fn to_value(&self) -> Value {
         let mut out = self.extra.clone();
         out.remove("rate"); // lives in state.json now
-        put(&mut out, "unwrap_wrapped_links", Some(&self.unwrap_wrapped_links));
+        put(
+            &mut out,
+            "unwrap_wrapped_links",
+            Some(&self.unwrap_wrapped_links),
+        );
         put(&mut out, "custom_browsers", Some(&self.custom_browsers));
         put(&mut out, "hidden", Some(&self.hidden));
         put(&mut out, "order", Some(&self.order));
@@ -62,10 +67,17 @@ impl Settings {
 }
 
 /// A list whose bad entries are skipped one by one.
-fn list<T: serde::de::DeserializeOwned>(map: &mut Map<String, Value>, name: &str, skipped: &mut usize) -> Vec<T> {
+fn list<T: serde::de::DeserializeOwned>(
+    map: &mut Map<String, Value>,
+    name: &str,
+    skipped: &mut usize,
+) -> Vec<T> {
     let entries: Vec<Value> = field(map, name, skipped).unwrap_or_default();
     let total = entries.len();
-    let out: Vec<T> = entries.into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
+    let out: Vec<T> = entries
+        .into_iter()
+        .filter_map(|v| serde_json::from_value(v).ok())
+        .collect();
     *skipped += total - out.len();
     out
 }
@@ -87,6 +99,9 @@ mod tests {
         assert_eq!(s.hidden, ["edge"]);
         assert!(!s.unwrap_wrapped_links);
         assert!(Settings::parse(&serde_json::json!([1])).is_none());
-        assert_eq!(Settings::parse(&serde_json::json!({})), Some((Settings::default(), 0)));
+        assert_eq!(
+            Settings::parse(&serde_json::json!({})),
+            Some((Settings::default(), 0))
+        );
     }
 }

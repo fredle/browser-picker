@@ -53,7 +53,10 @@ impl Resolver {
                 wake();
             })
             .ok()?;
-        Some(Resolver { answer, started: Instant::now() })
+        Some(Resolver {
+            answer,
+            started: Instant::now(),
+        })
     }
 
     /// Never blocks.
@@ -129,7 +132,11 @@ fn location(url: &str, timeout: Duration) -> Option<String> {
     let rest = strip_web_scheme(url)?.trim_start_matches(['/', '\\']);
     let end = rest.find(['/', '\\', '?', '#']).unwrap_or(rest.len());
     let (authority, path) = rest.split_at(end);
-    let port = authority.rsplit('@').next()?.split_once(':').and_then(|(_, p)| p.parse().ok());
+    let port = authority
+        .rsplit('@')
+        .next()?
+        .split_once(':')
+        .and_then(|(_, p)| p.parse().ok());
     let port = port.unwrap_or(if secure { 443 } else { 80 });
     let host = crate::link::ascii_host(&crate::link::host_of(url));
     let mut path = path.split('#').next()?.to_owned();
@@ -154,11 +161,21 @@ fn location(url: &str, timeout: Duration) -> Option<String> {
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),
-            if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) },
+            if secure {
+                WINHTTP_FLAG_SECURE
+            } else {
+                WINHTTP_OPEN_REQUEST_FLAGS(0)
+            },
         ))?;
         // We follow redirects ourselves, and never send who the user is.
-        let off = WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
-        WinHttpSetOption(Some(request.0), WINHTTP_OPTION_DISABLE_FEATURE, Some(&off.to_le_bytes())).ok()?;
+        let off =
+            WINHTTP_DISABLE_REDIRECTS | WINHTTP_DISABLE_COOKIES | WINHTTP_DISABLE_AUTHENTICATION;
+        WinHttpSetOption(
+            Some(request.0),
+            WINHTTP_OPTION_DISABLE_FEATURE,
+            Some(&off.to_le_bytes()),
+        )
+        .ok()?;
         WinHttpSendRequest(request.0, None, None, 0, 0, 0).ok()?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).ok()?;
 
@@ -209,7 +226,10 @@ mod tests {
             })
         };
         assert_eq!(follow(M, ask).as_deref(), Some("https://work.example/page"));
-        assert_eq!(*asked.borrow(), [M, "https://security.mimecastprotect.com/next"]);
+        assert_eq!(
+            *asked.borrow(),
+            [M, "https://security.mimecastprotect.com/next"]
+        );
     }
 
     #[test]

@@ -8,7 +8,9 @@ use super::theme::{Palette, Rgb, mix};
 use std::sync::Arc;
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::*;
-use windows::Win32::UI::WindowsAndMessaging::{NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS, SystemParametersInfoW};
+use windows::Win32::UI::WindowsAndMessaging::{
+    NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS, SystemParametersInfoW,
+};
 use windows::core::HSTRING;
 
 /// A square picture, premultiplied BGRA, top row first.
@@ -34,7 +36,10 @@ pub struct Fonts {
 
 impl Fonts {
     pub fn new(scale: Scale) -> Fonts {
-        let mut metrics = NONCLIENTMETRICSW { cbSize: size_of::<NONCLIENTMETRICSW>() as u32, ..Default::default() };
+        let mut metrics = NONCLIENTMETRICSW {
+            cbSize: size_of::<NONCLIENTMETRICSW>() as u32,
+            ..Default::default()
+        };
         unsafe {
             let _ = SystemParametersInfoW(
                 SPI_GETNONCLIENTMETRICS,
@@ -45,9 +50,19 @@ impl Fonts {
         }
         // The font of Windows' own messages suits the language it runs in.
         let face = &metrics.lfMessageFont.lfFaceName;
-        let face = String::from_utf16_lossy(&face[..face.iter().position(|&c| c == 0).unwrap_or(face.len())]);
-        let face = if face.is_empty() { "Segoe UI".to_owned() } else { face };
-        let strong = if face == "Segoe UI" { "Segoe UI Semibold".to_owned() } else { face.clone() };
+        let face = String::from_utf16_lossy(
+            &face[..face.iter().position(|&c| c == 0).unwrap_or(face.len())],
+        );
+        let face = if face.is_empty() {
+            "Segoe UI".to_owned()
+        } else {
+            face
+        };
+        let strong = if face == "Segoe UI" {
+            "Segoe UI Semibold".to_owned()
+        } else {
+            face.clone()
+        };
         let make = |face: &str, size: i32, weight: i32, text: f32| unsafe {
             CreateFontW(
                 -((size as f32 * scale.dpi as f32 / 96.0 * text).round() as i32),
@@ -149,13 +164,22 @@ impl Canvas {
         unsafe {
             let dc = CreateCompatibleDC(None);
             let mut bits = std::ptr::null_mut();
-            let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0) else {
+            let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)
+            else {
                 let _ = DeleteDC(dc);
                 return None;
             };
             let old = SelectObject(dc, bitmap.into());
             SetBkMode(dc, TRANSPARENT);
-            Some(Canvas { dc, bitmap, old, bits: bits.cast(), w, h, clip: Rect::new(0, 0, w, h) })
+            Some(Canvas {
+                dc,
+                bitmap,
+                old,
+                bits: bits.cast(),
+                w,
+                h,
+                clip: Rect::new(0, 0, w, h),
+            })
         }
     }
 
@@ -168,7 +192,9 @@ impl Canvas {
     }
 
     fn clip(&mut self, to: Option<Rect>) {
-        self.clip = to.unwrap_or_default().intersect(Rect::new(0, 0, self.w, self.h));
+        self.clip = to
+            .unwrap_or_default()
+            .intersect(Rect::new(0, 0, self.w, self.h));
         unsafe {
             SelectClipRgn(self.dc, None);
             match to {
@@ -220,11 +246,17 @@ impl Canvas {
                 // Made for this size, so the nearest pixel is the pixel.
                 let (sx, sy) = ((x - at.x) * b.size / at.w, (y - at.y) * b.size / at.h);
                 let from = b.pixels[(sy * b.size + sx) as usize];
-                let cover = if circle { (0.5 - distance(at, radius, x as f32 + 0.5, y as f32 + 0.5)).clamp(0.0, 1.0) } else { 1.0 };
+                let cover = if circle {
+                    (0.5 - distance(at, radius, x as f32 + 0.5, y as f32 + 0.5)).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
                 let keep = 1.0 - from[3] as f32 / 255.0 * cover;
                 let p = &mut pixels[(y * w + x) as usize];
                 for i in 0..3 {
-                    p[i] = (p[i] as f32 * keep + from[i] as f32 * cover).round().min(255.0) as u8;
+                    p[i] = (p[i] as f32 * keep + from[i] as f32 * cover)
+                        .round()
+                        .min(255.0) as u8;
                 }
             }
         }
@@ -234,7 +266,10 @@ impl Canvas {
         let wide: Vec<u16> = line.text.encode_utf16().take(4000).collect();
         unsafe {
             SelectObject(self.dc, fonts.get(line.font).into());
-            SetTextColor(self.dc, COLORREF(u32::from_le_bytes([color[0], color[1], color[2], 0])));
+            SetTextColor(
+                self.dc,
+                COLORREF(u32::from_le_bytes([color[0], color[1], color[2], 0])),
+            );
             let _ = TextOutW(self.dc, line.x, line.y + dy, &wide);
         }
     }
@@ -289,39 +324,102 @@ pub fn draw(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, v
         let selected = i == m.selected;
         let hovered = matches!(v.hover, Some(Id::Row(n) | Id::Private(n)) if n == i);
         let card = Rect::new(r.x, r.y + px(1), r.w, r.h - px(2));
-        let back = if selected { p.selected } else if hovered { p.hover } else { p.back };
+        let back = if selected {
+            p.selected
+        } else if hovered {
+            p.hover
+        } else {
+            p.back
+        };
         if selected || hovered {
             c.round(card, px(5), back);
         }
         if selected && !p.contrast {
             let h = r.h * 2 / 5;
-            c.round(Rect::new(r.x, r.y + (r.h - h) / 2, px(3), h), px(2), p.accent);
+            c.round(
+                Rect::new(r.x, r.y + (r.h - h) / 2, px(3), h),
+                px(2),
+                p.accent,
+            );
         } else if hovered && p.contrast {
             c.ring(card, px(5), px(1) as f32, p.selected);
         }
-        let (text, dim) = if selected { (p.on_selected, if p.contrast { p.on_selected } else { p.dim }) } else { (p.text, p.dim) };
-        face(c, fonts, p, l, m, i, parts.avatar.moved(-v.scroll), v.faces.get(i), back);
+        let (text, dim) = if selected {
+            (
+                p.on_selected,
+                if p.contrast { p.on_selected } else { p.dim },
+            )
+        } else {
+            (p.text, p.dim)
+        };
+        face(
+            c,
+            fonts,
+            p,
+            l,
+            m,
+            i,
+            parts.avatar.moved(-v.scroll),
+            v.faces.get(i),
+            back,
+        );
         for line in &row.lines {
-            c.text(fonts, line, -v.scroll, if line.tone == Tone::Dim { dim } else { text });
+            c.text(
+                fonts,
+                line,
+                -v.scroll,
+                if line.tone == Tone::Dim { dim } else { text },
+            );
         }
         if let Some(key) = parts.key {
             let key = key.moved(-v.scroll);
-            c.ring(key, px(4), px(1) as f32, if p.contrast { text } else { mix(back, text, 0.3) });
+            c.ring(
+                key,
+                px(4),
+                px(1) as f32,
+                if p.contrast {
+                    text
+                } else {
+                    mix(back, text, 0.3)
+                },
+            );
             let digit = ((i + 1) % 10).to_string();
-            let (w, h) = (fonts.width(Font::Caption, &digit), fonts.height(Font::Caption));
-            let line = Line { x: key.x + (key.w - w) / 2, y: key.y + (key.h - h) / 2, text: digit, font: Font::Caption, tone: Tone::Dim };
+            let (w, h) = (
+                fonts.width(Font::Caption, &digit),
+                fonts.height(Font::Caption),
+            );
+            let line = Line {
+                x: key.x + (key.w - w) / 2,
+                y: key.y + (key.h - h) / 2,
+                text: digit,
+                font: Font::Caption,
+                tone: Tone::Dim,
+            };
             c.text(fonts, &line, 0, dim);
         }
         if let Some(b) = parts.private {
             let b = b.moved(-v.scroll);
             if lit(Id::Private(i)) {
-                c.round(b, px(4), if p.contrast { back } else { mix(back, text, 0.1) });
+                c.round(
+                    b,
+                    px(4),
+                    if p.contrast {
+                        back
+                    } else {
+                        mix(back, text, 0.1)
+                    },
+                );
                 if p.contrast {
                     c.ring(b, px(4), px(1) as f32, text);
                 }
             }
             let sign = centred(fonts, "\u{ed1a}", b, Tone::Text);
-            c.text(fonts, &sign, 0, if lit(Id::Private(i)) { text } else { dim });
+            c.text(
+                fonts,
+                &sign,
+                0,
+                if lit(Id::Private(i)) { text } else { dim },
+            );
             if ring_on(Id::Private(i)) {
                 c.ring(b, px(4), px(2) as f32, text);
             }
@@ -335,7 +433,15 @@ pub fn draw(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, v
         let wide = v.hover == Some(Id::Thumb) || v.pressed == Some(Id::Thumb);
         let w = px(if wide { 5 } else { 3 });
         let bar = Rect::new(t.right() - w - px(2), t.y + px(2), w, t.h - px(4));
-        c.round(bar, w / 2, if p.contrast { p.text } else { mix(p.back, p.text, 0.45) });
+        c.round(
+            bar,
+            w / 2,
+            if p.contrast {
+                p.text
+            } else {
+                mix(p.back, p.text, 0.45)
+            },
+        );
     }
 
     c.fill(Rect::new(0, l.divider, c.w, px(1)), p.line);
@@ -346,11 +452,28 @@ pub fn draw(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, v
         }
     }
     if v.outline {
-        c.ring(Rect::new(0, 0, c.w, c.h), 0, 1.0, if p.contrast { p.text } else { mix(p.back, p.text, 0.25) });
+        c.ring(
+            Rect::new(0, 0, c.w, c.h),
+            0,
+            1.0,
+            if p.contrast {
+                p.text
+            } else {
+                mix(p.back, p.text, 0.25)
+            },
+        );
     }
 }
 
-fn draw_item(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, v: &View, item: &Placed) {
+fn draw_item(
+    c: &mut Canvas,
+    fonts: &Fonts,
+    p: &Palette,
+    m: &Model,
+    l: &Layout,
+    v: &View,
+    item: &Placed,
+) {
     let px = |n| l.scale.px(n);
     let lit = v.hover == Some(item.id) && m.enabled(item.id);
     let mut mark = p.accent;
@@ -359,7 +482,15 @@ fn draw_item(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, 
             let error = m.strips().get(i).is_some_and(|s| s.error);
             let back = if error { p.strip_error } else { p.strip };
             let clickable = m.strips().get(i).is_some_and(|s| s.settings);
-            c.round(item.rect, px(5), if lit && clickable { mix(back, p.text, 0.06) } else { back });
+            c.round(
+                item.rect,
+                px(5),
+                if lit && clickable {
+                    mix(back, p.text, 0.06)
+                } else {
+                    back
+                },
+            );
             if p.contrast {
                 c.ring(item.rect, px(5), px(1) as f32, p.line);
             }
@@ -368,7 +499,11 @@ fn draw_item(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, 
             }
         }
         Id::Close | Id::Expand | Id::Copy | Id::Rules | Id::Update | Id::Always if lit => {
-            let back = if v.pressed == Some(item.id) { mix(p.back, p.text, 0.1) } else { p.hover };
+            let back = if v.pressed == Some(item.id) {
+                mix(p.back, p.text, 0.1)
+            } else {
+                p.hover
+            };
             c.round(item.rect, px(4), back);
             if p.contrast {
                 c.ring(item.rect, px(4), px(1) as f32, p.selected);
@@ -379,7 +514,12 @@ fn draw_item(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, 
     if item.id == Id::Always {
         if m.always {
             c.round(l.tick, px(4), p.accent);
-            c.text(fonts, &centred(fonts, "\u{e73e}", l.tick, Tone::Text), 0, p.on_accent);
+            c.text(
+                fonts,
+                &centred(fonts, "\u{e73e}", l.tick, Tone::Text),
+                0,
+                p.on_accent,
+            );
         } else {
             let edge = if m.enabled(Id::Always) { p.dim } else { p.line };
             c.ring(l.tick, px(4), px(1) as f32, edge);
@@ -399,29 +539,69 @@ fn draw_item(c: &mut Canvas, fonts: &Fonts, p: &Palette, m: &Model, l: &Layout, 
 /// The profile's photo with the browser's icon on its corner, or just the
 /// icon; until they are read, a disc with the first letter.
 #[allow(clippy::too_many_arguments)]
-fn face(c: &mut Canvas, fonts: &Fonts, p: &Palette, l: &Layout, m: &Model, i: usize, at: Rect, face: Option<&Face>, back: Rgb) {
+fn face(
+    c: &mut Canvas,
+    fonts: &Fonts,
+    p: &Palette,
+    l: &Layout,
+    m: &Model,
+    i: usize,
+    at: Rect,
+    face: Option<&Face>,
+    back: Rgb,
+) {
     let px = |n| l.scale.px(n);
     match face {
-        Some(Face { photo: Some(photo), browser }) => {
+        Some(Face {
+            photo: Some(photo),
+            browser,
+        }) => {
             c.picture(at, photo, true);
             if let Some(icon) = browser {
                 let size = px(16);
-                let badge = Rect::new(at.right() - size + px(3), at.bottom() - size + px(3), size, size);
+                let badge = Rect::new(
+                    at.right() - size + px(3),
+                    at.bottom() - size + px(3),
+                    size,
+                    size,
+                );
                 c.round(badge.inset(-px(1)), size, back);
                 c.picture(badge, icon, false);
             }
         }
-        Some(Face { photo: None, browser: Some(icon) }) => c.picture(at.inset(px(2)), icon, false),
+        Some(Face {
+            photo: None,
+            browser: Some(icon),
+        }) => c.picture(at.inset(px(2)), icon, false),
         _ => {
             let name = &m.rows[i].name;
-            const DISCS: [Rgb; 6] =
-                [[0x3b, 0x6f, 0xb6], [0x2f, 0x7d, 0x5b], [0xa3, 0x4f, 0x3a], [0x7a, 0x52, 0xa8], [0x8a, 0x6a, 0x1f], [0x4f, 0x5f, 0x78]];
+            const DISCS: [Rgb; 6] = [
+                [0x3b, 0x6f, 0xb6],
+                [0x2f, 0x7d, 0x5b],
+                [0xa3, 0x4f, 0x3a],
+                [0x7a, 0x52, 0xa8],
+                [0x8a, 0x6a, 0x1f],
+                [0x4f, 0x5f, 0x78],
+            ];
             let n = name.bytes().fold(0usize, |a, b| a * 31 % 9973 + b as usize);
-            let (disc, ink) = if p.contrast { (p.text, p.back) } else { (DISCS[n % DISCS.len()], [0xff; 3]) };
+            let (disc, ink) = if p.contrast {
+                (p.text, p.back)
+            } else {
+                (DISCS[n % DISCS.len()], [0xff; 3])
+            };
             c.round(at, at.w, disc);
             let letter: String = name.chars().next().unwrap_or('?').to_uppercase().collect();
-            let (w, h) = (fonts.width(Font::Strong, &letter), fonts.height(Font::Strong));
-            let line = Line { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, text: letter, font: Font::Strong, tone: Tone::Text };
+            let (w, h) = (
+                fonts.width(Font::Strong, &letter),
+                fonts.height(Font::Strong),
+            );
+            let line = Line {
+                x: at.x + (at.w - w) / 2,
+                y: at.y + (at.h - h) / 2,
+                text: letter,
+                font: Font::Strong,
+                tone: Tone::Text,
+            };
             c.text(fonts, &line, 0, ink);
         }
     }
@@ -429,7 +609,14 @@ fn face(c: &mut Canvas, fonts: &Fonts, p: &Palette, l: &Layout, m: &Model, i: us
 
 /// The small window with the longer text.
 pub fn draw_tip(c: &mut Canvas, fonts: &Fonts, p: &Palette, lines: &[Line], outline: bool) {
-    c.fill(Rect::new(0, 0, c.w, c.h), if p.contrast { p.back } else { mix(p.back, p.text, 0.05) });
+    c.fill(
+        Rect::new(0, 0, c.w, c.h),
+        if p.contrast {
+            p.back
+        } else {
+            mix(p.back, p.text, 0.05)
+        },
+    );
     for line in lines {
         c.text(fonts, line, 0, p.text);
     }
@@ -440,7 +627,10 @@ pub fn draw_tip(c: &mut Canvas, fonts: &Fonts, p: &Palette, lines: &[Line], outl
 
 #[cfg(test)]
 mod tests {
-    use super::super::layout::{layout, tests::{check, crowded, scales}};
+    use super::super::layout::{
+        layout,
+        tests::{check, crowded, scales},
+    };
     use super::super::model::sample_model;
     use super::super::theme::contrast_palette;
     use super::*;
@@ -465,19 +655,44 @@ mod tests {
         let fonts = Fonts::new(scale);
         let l = layout(m, &fonts, scale, room);
         let mut c = Canvas::new(l.size.0, l.size.1).unwrap();
-        draw(&mut c, &fonts, p, m, &l, &View { hover: Some(Id::Private(0)), ..Default::default() });
+        draw(
+            &mut c,
+            &fonts,
+            p,
+            m,
+            &l,
+            &View {
+                hover: Some(Id::Private(0)),
+                ..Default::default()
+            },
+        );
         c
     }
 
     #[test]
     fn something_is_drawn_in_the_right_colours() {
         let m = sample_model(texts(Lang::En), "https://www.github.com/a", 4);
-        for p in [Palette::of(false, [0, 0x67, 0xc0]), Palette::of(true, [0, 0x67, 0xc0])] {
-            let mut c = render(&m, &p, Scale { dpi: 144, text: 1.0 }, (3000, 3000));
+        for p in [
+            Palette::of(false, [0, 0x67, 0xc0]),
+            Palette::of(true, [0, 0x67, 0xc0]),
+        ] {
+            let mut c = render(
+                &m,
+                &p,
+                Scale {
+                    dpi: 144,
+                    text: 1.0,
+                },
+                (3000, 3000),
+            );
             let bgr = |c: Rgb| [c[2], c[1], c[0]];
             let pixels = c.pixels();
             assert_eq!(pixels[0][..3], bgr(p.back));
-            for (what, color) in [("text", p.text), ("selection", p.selected), ("bar", p.accent)] {
+            for (what, color) in [
+                ("text", p.text),
+                ("selection", p.selected),
+                ("bar", p.accent),
+            ] {
                 assert!(pixels.iter().any(|x| x[..3] == bgr(color)), "no {what}");
             }
         }
@@ -488,24 +703,66 @@ mod tests {
     #[test]
     #[ignore = "writes files"]
     fn samples() {
-        let Ok(to) = std::env::var("BP_SAMPLES") else { return };
+        let Ok(to) = std::env::var("BP_SAMPLES") else {
+            return;
+        };
         let save = |name: &str, mut c: Canvas| {
             let (w, h) = (c.w, c.h);
             let body: Vec<u8> = c.pixels().iter().flatten().copied().collect();
             let mut out = b"BM".to_vec();
-            for n in [54 + body.len() as u32, 0, 54, 40, w as u32, (-h) as u32, 0x0020_0001, 0, body.len() as u32, 0, 0, 0, 0] {
+            for n in [
+                54 + body.len() as u32,
+                0,
+                54,
+                40,
+                w as u32,
+                (-h) as u32,
+                0x0020_0001,
+                0,
+                body.len() as u32,
+                0,
+                0,
+                0,
+                0,
+            ] {
                 out.extend(n.to_le_bytes());
             }
             out.extend(body);
             std::fs::write(format!(r"{to}\{name}.bmp"), out).unwrap();
         };
         let light = Palette::of(false, [0, 0x67, 0xc0]);
-        let normal = Scale { dpi: 144, text: 1.0 };
+        let normal = Scale {
+            dpi: 144,
+            text: 1.0,
+        };
         for lang in Lang::ALL {
-            save(&format!("crowded-{lang:?}"), render(&crowded(lang, 5), &light, normal, (3000, 3000)));
+            save(
+                &format!("crowded-{lang:?}"),
+                render(&crowded(lang, 5), &light, normal, (3000, 3000)),
+            );
         }
-        let hc = contrast_palette([0; 3], [0xff; 3], [0xff, 0xff, 0], [0x1a, 0xeb, 0xff], [0; 3]);
-        save("contrast", render(&crowded(Lang::En, 4), &hc, normal, (3000, 3000)));
-        save("text-200", render(&crowded(Lang::De, 9), &light, Scale { dpi: 144, text: 2.0 }, (2880, 1700)));
+        let hc = contrast_palette(
+            [0; 3],
+            [0xff; 3],
+            [0xff, 0xff, 0],
+            [0x1a, 0xeb, 0xff],
+            [0; 3],
+        );
+        save(
+            "contrast",
+            render(&crowded(Lang::En, 4), &hc, normal, (3000, 3000)),
+        );
+        save(
+            "text-200",
+            render(
+                &crowded(Lang::De, 9),
+                &light,
+                Scale {
+                    dpi: 144,
+                    text: 2.0,
+                },
+                (2880, 1700),
+            ),
+        );
     }
 }

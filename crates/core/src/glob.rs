@@ -9,7 +9,10 @@ enum Token {
     Char(char),
     Any,
     Star,
-    Class { negate: bool, ranges: Vec<(char, char)> },
+    Class {
+        negate: bool,
+        ranges: Vec<(char, char)>,
+    },
 }
 
 fn tokens(pattern: &str) -> Vec<Token> {
@@ -130,8 +133,16 @@ mod tests {
             ("*", "", true),
             ("", "", true),
             ("", "x", false),
-            ("*://*.atlassian.net/browse/*", "https://x.atlassian.net/browse/AB-1", true),
-            ("*://*.atlassian.net/browse/*", "https://x.atlassian.net/wiki/AB-1", false),
+            (
+                "*://*.atlassian.net/browse/*",
+                "https://x.atlassian.net/browse/AB-1",
+                true,
+            ),
+            (
+                "*://*.atlassian.net/browse/*",
+                "https://x.atlassian.net/wiki/AB-1",
+                false,
+            ),
             ("GitHub.com", "github.com", true),
             ("a?c", "abc", true),
             ("a?c", "ac", false),
@@ -194,12 +205,18 @@ mod tests {
             seed ^= seed << 17;
             (seed % n as u64) as usize
         };
-        let (pc, tc) = (['a', 'b', '*', '?', '[', ']', '!', '-', '^', 'c'], ['a', 'b', 'c', '[', ']', '-', '!']);
+        let (pc, tc) = (
+            ['a', 'b', '*', '?', '[', ']', '!', '-', '^', 'c'],
+            ['a', 'b', 'c', '[', ']', '-', '!'],
+        );
         let mut hits = 0;
         for _ in 0..200_000 {
             let p: String = (0..next(9)).map(|_| pc[next(pc.len())]).collect();
             let t: String = (0..next(7)).map(|_| tc[next(tc.len())]).collect();
-            let want = old(&p.chars().collect::<Vec<_>>(), &t.chars().collect::<Vec<_>>());
+            let want = old(
+                &p.chars().collect::<Vec<_>>(),
+                &t.chars().collect::<Vec<_>>(),
+            );
             assert_eq!(glob_match(&p, &t), want, "{p:?} vs {t:?}");
             hits += want as u32;
         }
@@ -209,8 +226,14 @@ mod tests {
     #[test]
     fn no_blow_up() {
         let started = std::time::Instant::now();
-        assert!(!glob_match(&"*a".repeat(60), &"a".repeat(50).replace("aa", "ab").repeat(40)));
-        assert!(!glob_match(&format!("{}b", "*a".repeat(30)), &"a".repeat(5_000)));
+        assert!(!glob_match(
+            &"*a".repeat(60),
+            &"a".repeat(50).replace("aa", "ab").repeat(40)
+        ));
+        assert!(!glob_match(
+            &format!("{}b", "*a".repeat(30)),
+            &"a".repeat(5_000)
+        ));
         assert!(started.elapsed().as_millis() < 2_000);
     }
 }

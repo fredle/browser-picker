@@ -46,7 +46,11 @@ impl Link {
         }
         let host = web_host(&url)?;
         let destination = wrapped::decode(&url, &host);
-        Ok(Link { url, host, destination })
+        Ok(Link {
+            url,
+            host,
+            destination,
+        })
     }
 
     /// The link as it was clicked. This, never the destination, is launched.
@@ -88,9 +92,11 @@ impl Link {
     pub fn set_resolved(&mut self, url: &str) {
         let url = clean(url);
         if let Ok(host) = web_host(&url) {
-            self.destination = Some(
-                wrapped::decode(&url, &host).unwrap_or(Destination { url, host, host_only: false }),
-            );
+            self.destination = Some(wrapped::decode(&url, &host).unwrap_or(Destination {
+                url,
+                host,
+                host_only: false,
+            }));
         }
     }
 }
@@ -108,8 +114,7 @@ fn web_host(url: &str) -> Result<String, LinkError> {
     let rest = strip_web_scheme(url).ok_or(LinkError::NotWeb)?;
     // Browsers accept any number of slashes, either way round, after http(s):
     let host = authority_host(rest.trim_start_matches(['/', '\\']));
-    if host.is_empty()
-        || host.contains(|c: char| c.is_whitespace() || "/\\@?#%<>|\"".contains(c)) {
+    if host.is_empty() || host.contains(|c: char| c.is_whitespace() || "/\\@?#%<>|\"".contains(c)) {
         return Err(LinkError::NoHost);
     }
     Ok(host)
@@ -138,7 +143,11 @@ fn authority_host(rest: &str) -> String {
         Some(v6) => v6.split(']').next().unwrap_or(""),
         None => host_port.split(':').next().unwrap_or(""),
     };
-    let host = if host.contains('%') { percent_decode(host) } else { host.to_owned() };
+    let host = if host.contains('%') {
+        percent_decode(host)
+    } else {
+        host.to_owned()
+    };
     let host = host.strip_suffix('.').unwrap_or(&host);
     host.to_lowercase()
 }

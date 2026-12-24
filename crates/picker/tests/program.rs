@@ -17,8 +17,14 @@ struct Machine {
 
 impl Machine {
     fn new(name: &str) -> Machine {
-        let reg = format!(r"Software\Highbough\BrowserPickerTest\{}-{name}", std::process::id());
-        Machine { dir: TestDir::new(name), reg }
+        let reg = format!(
+            r"Software\Highbough\BrowserPickerTest\{}-{name}",
+            std::process::id()
+        );
+        Machine {
+            dir: TestDir::new(name),
+            reg,
+        }
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -44,7 +50,9 @@ impl Machine {
 
     /// Puts the recorder at `path` as a browser.
     fn browser(&self, path: &str) -> PathBuf {
-        let recorder = Path::new(env!("CARGO_BIN_EXE_browser_picker")).with_file_name("examples").join("recorder.exe");
+        let recorder = Path::new(env!("CARGO_BIN_EXE_browser_picker"))
+            .with_file_name("examples")
+            .join("recorder.exe");
         let to = self.dir.0.join(path);
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
         std::fs::copy(recorder, &to).unwrap();
@@ -55,13 +63,17 @@ impl Machine {
     fn registry(&self, key: &str) -> Option<String> {
         let key = format!(r"HKCU\{}\User\{key}", self.reg);
         let out = Command::new("reg").args(["query", &key]).output().unwrap();
-        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
     }
 }
 
 impl Drop for Machine {
     fn drop(&mut self) {
-        let _ = Command::new("reg").args(["delete", &format!(r"HKCU\{}", self.reg), "/f"]).output();
+        let _ = Command::new("reg")
+            .args(["delete", &format!(r"HKCU\{}", self.reg), "/f"])
+            .output();
     }
 }
 
@@ -86,7 +98,8 @@ fn a_rule_opens_its_browser_with_the_original_link() {
     let m = Machine::new("rule");
     let tool = m.browser(r"apps\my tool.exe");
     let chrome = m.browser(r"pf\Google\Chrome\Application\chrome.exe");
-    m.dir.file(r"local\Google\Chrome\User Data\Profile 2\Preferences", "{}");
+    m.dir
+        .file(r"local\Google\Chrome\User Data\Profile 2\Preferences", "{}");
     let exe = tool.display().to_string().replace('\\', "\\\\");
     m.dir.file(
         r"data\settings.json",
@@ -99,13 +112,23 @@ fn a_rule_opens_its_browser_with_the_original_link() {
             {"pattern":"work.test","type":"site","browser":"chrome","dir":"Profile 2"}]"#,
     );
     assert!(m.run(&["https://tool.test/?a=1&b=%20"]).status.success());
-    assert_eq!(arguments(&tool), [r"--dir=C:\a b", "-x", "https://tool.test/?a=1&b=%20"]);
+    assert_eq!(
+        arguments(&tool),
+        [r"--dir=C:\a b", "-x", "https://tool.test/?a=1&b=%20"]
+    );
     assert!(m.run(&["https://private.test/"]).status.success());
     assert_eq!(arguments(&chrome), ["--incognito", "https://private.test/"]);
     assert!(m.run(&[SAFELINK]).status.success());
-    assert_eq!(arguments(&chrome), ["--profile-directory=Profile 2", SAFELINK]);
+    assert_eq!(
+        arguments(&chrome),
+        ["--profile-directory=Profile 2", SAFELINK]
+    );
     // Following a rule writes nothing.
-    let mut files: Vec<_> = std::fs::read_dir(m.dir.0.join("data")).unwrap().flatten().map(|e| e.file_name()).collect();
+    let mut files: Vec<_> = std::fs::read_dir(m.dir.0.join("data"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
     files.sort();
     assert_eq!(files, ["rules.json", "settings.json", "state.json"]);
 }
@@ -113,14 +136,29 @@ fn a_rule_opens_its_browser_with_the_original_link() {
 #[test]
 fn velopack_hooks_register_move_the_data_and_unregister() {
     let m = Machine::new("hooks");
-    m.dir.file(r"old\rules.json", r#"[{"pattern":"a.com","type":"domain","browser":"edge","dir":"Default","private":false}]"#);
+    m.dir.file(
+        r"old\rules.json",
+        r#"[{"pattern":"a.com","type":"domain","browser":"edge","dir":"Default","private":false}]"#,
+    );
     for hook in ["--veloapp-install", "--veloapp-updated"] {
         let started = Instant::now();
         assert!(m.run(&[hook, "0.2.0"]).status.success());
         assert!(started.elapsed() < Duration::from_secs(5));
-        let command = m.registry(r"Software\Classes\BrowserPickerURL\shell\open\command").unwrap();
-        assert!(command.contains(&format!("\"{}\" \"%1\"", env!("CARGO_BIN_EXE_browser_picker").replace('/', "\\"))), "{command}");
-        assert!(m.registry(r"Software\RegisteredApplications").unwrap().contains("BrowserPicker"));
+        let command = m
+            .registry(r"Software\Classes\BrowserPickerURL\shell\open\command")
+            .unwrap();
+        assert!(
+            command.contains(&format!(
+                "\"{}\" \"%1\"",
+                env!("CARGO_BIN_EXE_browser_picker").replace('/', "\\")
+            )),
+            "{command}"
+        );
+        assert!(
+            m.registry(r"Software\RegisteredApplications")
+                .unwrap()
+                .contains("BrowserPicker")
+        );
     }
     assert!(m.dir.0.join(r"data\rules.json").exists());
     assert!(m.text(&["--status"]).contains("registered:      true"));
@@ -128,8 +166,14 @@ fn velopack_hooks_register_move_the_data_and_unregister() {
     assert!(m.registry(r"Software\Classes\BrowserPickerURL").is_some());
     assert!(m.run(&["--veloapp-uninstall", "0.2.0"]).status.success());
     assert!(m.registry(r"Software\Classes\BrowserPickerURL").is_none());
-    assert!(m.registry(r"Software\Clients\StartMenuInternet\BrowserPicker").is_none());
-    assert!(m.dir.0.join(r"data\rules.json").exists(), "uninstalling keeps the user's rules");
+    assert!(
+        m.registry(r"Software\Clients\StartMenuInternet\BrowserPicker")
+            .is_none()
+    );
+    assert!(
+        m.dir.0.join(r"data\rules.json").exists(),
+        "uninstalling keeps the user's rules"
+    );
 }
 
 #[test]
@@ -146,18 +190,36 @@ fn reports() {
     let m = Machine::new("reports");
     m.browser(r"pf\Google\Chrome\Application\chrome.exe");
     m.dir.file(r"local\Google\Chrome\User Data\Default\x", "");
-    m.dir.file(r"local\Google\Chrome\User Data\Local State", r#"{"profile":{"info_cache":{"Default":{"name":"Home"}}}}"#);
+    m.dir.file(
+        r"local\Google\Chrome\User Data\Local State",
+        r#"{"profile":{"info_cache":{"Default":{"name":"Home"}}}}"#,
+    );
     m.dir.file(
         r"data\rules.json",
         r#"[{"pattern":"work.test","type":"site","browser":"chrome","dir":"Default"},{"pattern":"gone.test","type":"site","browser":"edge"}]"#,
     );
     let out = m.text(&["--check", SAFELINK]);
-    for part in ["domain: eur01.safelinks", "inside: https://docs.work.test/a b", "rule:   [site] work.test", "launch Chrome \u{2014} Home", "1 profiles discovered"] {
+    for part in [
+        "domain: eur01.safelinks",
+        "inside: https://docs.work.test/a b",
+        "rule:   [site] work.test",
+        "launch Chrome \u{2014} Home",
+        "1 profiles discovered",
+    ] {
         assert!(out.contains(part), "{part} missing from:\n{out}");
     }
-    assert!(m.text(&["--check", "https://gone.test"]).contains("its Browser is gone"));
-    assert!(m.text(&["--check", "https://other.test"]).contains("action: show picker"));
-    assert!(m.text(&["--check", "file:///c:/x"]).contains("not a web link"));
+    assert!(
+        m.text(&["--check", "https://gone.test"])
+            .contains("its Browser is gone")
+    );
+    assert!(
+        m.text(&["--check", "https://other.test"])
+            .contains("action: show picker")
+    );
+    assert!(
+        m.text(&["--check", "file:///c:/x"])
+            .contains("not a web link")
+    );
     assert!(m.text(&["--status"]).contains("NotRegistered"));
     assert_eq!(m.run(&["--no-such-option"]).status.code(), Some(2));
 }

@@ -100,8 +100,9 @@ Win32 window that draws itself with GDI: no toolkit, no GPU.
   then check it for overlaps in all languages, scalings and text sizes.
 - `App` is never borrowed while calling anything that can send the window a message (`SetWindowPos`, `ShowWindow`, ...).
 - The link is launched first; `last_used`, the rule and the rating count are saved after. A rule is saved only if the launch worked.
-- Links are opened through `Shell::launch` only. Starting a broken program makes Windows show a message from inside that call,
-  and our window gets messages meanwhile; it must not close or act until the result is known.
+- Links are opened through `Shell::launch` only: Windows can hand our window messages from inside `CreateProcess`, and it must not
+  close or act until the result is known. `core::launch` also stops Windows' own message about a damaged program, which would
+  block us, with the *thread* error mode; the browser would inherit the process one.
 - Losing the front closes the popup, except after a launch that failed (Windows shows a message of its own), in its first 500 ms, for 4 s after a browser start when more links wait, and
   while the settings app it started is open.
 - Keys held from before the popup only repeat, and are ignored. After a program that hangs had the keyboard, Windows can call a
