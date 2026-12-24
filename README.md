@@ -3,22 +3,21 @@
 Click a link, choose which Chrome or Edge profile opens it. Save a rule and that
 site skips the picker from then on.
 
-A **single 4.9 MB exe with no runtime dependency** and no background process.
-Reaches a visible window in ~250 ms; a matched rule opens the browser and exits
-in ~177 ms with no window at all.
+Two programs in one folder: `browser_picker.exe` (about 0.6 MB), which Windows
+starts for every link, and `browser_picker_settings.exe`, the settings app. No
+background process and no runtime dependency. A link with a rule opens its
+browser and never shows a window.
 
-The UI is a light theme — white cards on a near-white ground, hairline borders,
-one blue accent — using the real Segoe UI so it matches the rest of Windows.
-
-Rules are stored in `%LOCALAPPDATA%\BrowserPicker\rules.json`. Installed
-builds update themselves in the background from GitHub Releases (Velopack) -
-see *Distribution* below.
+Rules are stored in `%APPDATA%\Highbough\BrowserPicker\rules.json` (versions
+before 0.2 used `%LOCALAPPDATA%\BrowserPicker`; they are copied over once).
+Installed builds update themselves from dl.highbough.org (Velopack) - see
+*Distribution* below. How the code fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Usage
 
 ```
 browser_picker.exe <URL>          pick a profile for this link
-browser_picker.exe --manage       rules manager + setup (also the default with no args)
+browser_picker.exe --manage       opens the settings app (also the default with no args)
 browser_picker.exe --install      register with Windows (dev/manual use - an installed
 browser_picker.exe --uninstall    build registers itself via Velopack's own hooks)
 browser_picker.exe --register     silent --install
@@ -33,15 +32,14 @@ manager.
 picker anyway. Keep it held until the window appears (~250 ms): the modifier is
 sampled with `GetAsyncKeyState` when the process starts, because the click was
 handled by another application and its modifier state never reaches us. The key
-is `bypass::KEY_NAME` / `bypass::held()` in `src/bypass.rs` if you want a
+is `bypass::KEY_NAME` / `bypass::held()` in `crates/core/src/bypass.rs` if you want a
 different one.
 
-**Protected links (Mimecast, SafeLinks, Proofpoint, ...):** off by default, a
-checkbox in *Manage defaults…* resolves these to the real destination before
-showing the picker, so both the display and any rule you save are keyed off
-the actual site rather than the wrapper. It's opt-in because resolving one
-sends a request to the wrapper's server, which registers as a click against
-the original link.
+**Protected links (SafeLinks, Proofpoint, Mimecast, ...):** when a link carries
+its real destination, that is what rules are matched on, without any network
+request. The original link is always the one opened, so the mail filter still
+checks it. For links that hide the destination, a checkbox in the settings
+(off by default) asks the filter's server, which registers as a click.
 
 **Editing a rule:** *Edit* on any row loads it into the form; *Save* replaces it
 **in place**. That matters because rules match first-to-last, so the delete-and-
@@ -79,34 +77,16 @@ the last step is always the user's. The screen re-reads the registry every
 ## Build
 
 Needs the MSVC Rust toolchain and a Windows SDK (for `rc.exe`, which embeds the
-icon — the build degrades to no icon with a warning rather than failing).
+icon - the build degrades to no icon with a warning rather than failing).
 
 ```
-cargo build --release        # target/release/browser_picker.exe
-cargo test                   # rules matching + detection decision table
-cargo fmt
+cargo build --release        # both programs, in target/release
+cargo test                   # never touches your rules, browsers or registration
+node i18n/gen.mjs            # after changing i18n/popup or i18n/settings
 ```
 
-`assets/browser_picker.ico` is generated art; `build.rs` embeds it along with
-the version strings.
-
-## Layout
-
-| File | |
-|---|---|
-| `main.rs` | argument dispatch; the no-window fast path for a matched rule |
-| `ui.rs` | picker and rules-manager screens, setup banner, theming |
-| `profiles.rs` | Chrome/Edge discovery via `Local State` + profile dirs |
-| `rules.rs` | rules.json load/save, fnmatch-compatible globbing |
-| `default_browser.rs` | association detection, Default Apps deep link |
-| `install.rs` | HKCU browser registration (Start Menu shortcut is Velopack's) |
-| `avatar.rs` | profile photo decode, scale, circular crop |
-| `monitor.rs` | centring on the monitor under the cursor, DPI-aware |
-| `theme.rs` | light palette: neutral surfaces, hairline borders, blue accent |
-| `bypass.rs` | the hold-to-override modifier |
-| `unwrap.rs` | resolves known safe-link wrappers (Mimecast, SafeLinks, ...) to their real destination |
-| `settings.rs` | settings.json load/save (currently just the unwrap opt-in) |
-| `update.rs` | Velopack app hooks + GitHub Releases self-update |
+Running a development build by hand uses your real rules and browsers unless
+the variables in docs/ARCHITECTURE.md ("Data files") are set.
 
 Debug builds accept `BP_FORCE_STATUS=default|partial|notdefault|notregistered`
 to exercise the setup-guide states without touching the registry. It is compiled
@@ -118,16 +98,14 @@ Releases are built, signed (Azure Trusted Signing) and published automatically
 by `.github/workflows/release.yml` on any `v*` tag, using
 [Velopack](https://velopack.io) (`vpk pack` / `vpk upload github`): a per-user
 install (no admin) with its own `Setup.exe`, Start Menu shortcut, and
-uninstall entry.
+uninstall entry. Both programs are packed; `browser_picker.exe` is the main one.
 
-Velopack also gives installed builds self-update: `update.rs` wires its
-install/uninstall/update lifecycle hooks to our own Windows browser
-registration (`install::register`/`unregister`, since Velopack doesn't know
-about that), and the rules manager checks GitHub Releases for a newer version
-in the background, offering an *Update & restart* button when one is found.
-None of this applies to a `cargo build` dev binary - there's no installed app
-id or root for `UpdateManager` to find, so the check just quietly finds
-nothing.
+Velopack also gives installed builds self-update. `browser_picker.exe` answers
+Velopack's install/update/uninstall hooks itself (`crates/picker/src/route.rs`)
+to keep the Windows browser registration right; the settings app checks the
+feed and offers an *Update & restart* button (`crates/settings/src/update.rs`).
+A `cargo build` binary has no installed app for it to find, so the check just
+finds nothing.
 
 **Migration note:** existing installs from before Velopack (Inno Setup,
 tagged v0.1.4 and earlier) won't self-update into the new layout - those

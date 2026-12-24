@@ -1,0 +1,19 @@
+{
+  "open_link_in": "링크 열기…",
+  "opens": "열 주소: {domain}",
+  "resolving": "보호된 링크를 확인하고 있어요…",
+  "not_default_warn": "기본 브라우저가 아니에요. 클릭해서 설정하세요",
+  "no_profiles": "Chrome 또는 Edge 프로필을 찾을 수 없어요.",
+  "hint_scroll": "1~9로 선택  ·  스크롤하면 더 보기  ·  오른쪽 클릭으로 기본값 설정  ·  Esc로 취소",
+  "hint": "1~9로 선택  ·  오른쪽 클릭으로 기본값 설정  ·  Esc로 취소",
+  "manage_defaults": "기본값 관리…",
+  "default_word": "기본",
+  "remove_default": "{domain}의 기본값 해제",
+  "always_use": "{domain}에는 항상 {profile} 사용",
+  "install_failed": "Windows에 등록하지 못했어요.\n{err}",
+  "install_done": "Browser Picker를 Windows에 등록했어요.\n\n마지막 단계: Windows에서는 기본 브라우저를 직접 선택해야 해요. [확인]을 클릭해 기본 앱을 연 다음, HTTP와 HTTPS에 Browser Picker를 설정하세요.",
+  "uninstall_done": "Browser Picker 등록을 해제했어요.\n\n설정 > 앱 > 기본 앱에서 다른 기본 브라우저를 꼭 선택하세요.",
+  "bad_link": "웹 링크가 아니어서 열지 않았습니다:\n{link}",
+  "no_browser": "이 링크를 열 수 있는 브라우저가 없습니다:\n{link}",
+  "settings_failed": "Browser Picker 설정을 열 수 없습니다:\n{err}"
+}

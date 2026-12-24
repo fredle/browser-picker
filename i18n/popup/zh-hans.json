@@ -1,0 +1,19 @@
+{
+  "open_link_in": "用以下方式打开链接…",
+  "opens": "将打开：{domain}",
+  "resolving": "正在解析受保护的链接…",
+  "not_default_warn": "不是默认浏览器，点击进行设置",
+  "no_profiles": "未找到 Chrome 或 Edge 配置文件。",
+  "hint_scroll": "按 1–9 选择  ·  滚动查看更多  ·  右键设为默认  ·  按 Esc 取消",
+  "hint": "按 1–9 选择  ·  右键设为默认  ·  按 Esc 取消",
+  "manage_defaults": "管理默认设置…",
+  "default_word": "默认",
+  "remove_default": "移除 {domain} 的默认设置",
+  "always_use": "{domain} 始终使用 {profile}",
+  "install_failed": "无法在 Windows 中注册：\n{err}",
+  "install_done": "Browser Picker 已在 Windows 中注册。\n\n最后一步：Windows 只允许手动选择默认浏览器。点击“确定”打开默认应用，然后将 Browser Picker 设为 HTTP 和 HTTPS 的默认应用。",
+  "uninstall_done": "Browser Picker 已取消注册。\n\n请记得在 设置 > 应用 > 默认应用 中选择其他默认浏览器。",
+  "bad_link": "这不是网页链接，因此未打开：\n{link}",
+  "no_browser": "没有浏览器能打开此链接：\n{link}",
+  "settings_failed": "无法打开 Browser Picker 设置：\n{err}"
+}

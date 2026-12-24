@@ -21,8 +21,14 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Build release binary
-        run: cargo build --release
+      # A release must have every text in every language, and the generated
+      # modules must match the translation files.
+      - name: Check translations
+        run: node i18n/gen.mjs --strict --check
+        shell: pwsh
+
+      - name: Build both programs
+        run: cargo build --release --locked
         shell: pwsh
 
       - name: Run tests
@@ -85,7 +91,12 @@ jobs:
           # and vpk packs everything under -p verbatim: pointing it straight
           # at target\release shipped a 430+ MB release of pure build cache.
           New-Item -ItemType Directory -Force -Path target\publish | Out-Null
-          Copy-Item target\release\browser_picker.exe target\publish\ -Force
+          # Both programs: the link handler (the main exe, which Windows and
+          # Velopack know) and the settings app it starts from the same folder.
+          # vpk signs every program in this folder with --signTemplate.
+          foreach ($exe in "browser_picker.exe", "browser_picker_settings.exe") {
+            Copy-Item "target\release\$exe" target\publish\ -Force -ErrorAction Stop
+          }
 
           # Pulls the previous release's packages (if any) so this pack can
           # produce a delta update alongside the full one; the very first
@@ -100,6 +111,17 @@ jobs:
             -i assets\browser_picker.ico `
             --signTemplate $signTemplate
           if ($LASTEXITCODE -ne 0) { throw "vpk pack failed with exit code $LASTEXITCODE" }
+
+          # Look inside the package: both programs must be there and signed.
+          $package = "Releases\BrowserPicker-$version-full.nupkg"
+          Copy-Item $package target\package.zip -Force -ErrorAction Stop
+          Expand-Archive target\package.zip target\package -Force
+          foreach ($exe in "browser_picker.exe", "browser_picker_settings.exe") {
+            $file = Get-ChildItem target\package -Recurse -Filter $exe | Select-Object -First 1
+            if (-not $file) { throw "$exe is missing from the package" }
+            $signature = Get-AuthenticodeSignature $file.FullName
+            if ($signature.Status -ne "Valid") { throw "$exe is not signed: $($signature.Status)" }
+          }
 
       - name: Publish GitHub Release
         shell: pwsh

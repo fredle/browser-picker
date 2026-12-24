@@ -1,0 +1,19 @@
+{
+  "open_link_in": "Link öffnen in…",
+  "opens": "Öffnet: {domain}",
+  "resolving": "Geschützter Link wird aufgelöst…",
+  "not_default_warn": "Nicht Ihr Standardbrowser – zum Einrichten klicken",
+  "no_profiles": "Keine Chrome- oder Edge-Profile gefunden.",
+  "hint_scroll": "1–9 zur Auswahl  ·  scrollen für mehr  ·  Rechtsklick für Standard  ·  Esc zum Abbrechen",
+  "hint": "1–9 zur Auswahl  ·  Rechtsklick für Standard  ·  Esc zum Abbrechen",
+  "manage_defaults": "Standards verwalten…",
+  "default_word": "Standard",
+  "remove_default": "Standard für {domain} entfernen",
+  "always_use": "Für {domain} immer {profile} verwenden",
+  "install_failed": "Registrierung bei Windows fehlgeschlagen:\n{err}",
+  "install_done": "Browser Picker ist bei Windows registriert.\n\nLetzter Schritt: Windows lässt die Wahl des Standardbrowsers nur manuell zu. Klicken Sie auf OK, um die Standard-Apps zu öffnen, und legen Sie Browser Picker für HTTP und HTTPS fest.",
+  "uninstall_done": "Die Registrierung von Browser Picker wurde aufgehoben.\n\nWählen Sie unter Einstellungen > Apps > Standard-Apps einen anderen Standardbrowser.",
+  "bad_link": "Das ist kein Weblink und wurde deshalb nicht geöffnet:\n{link}",
+  "no_browser": "Kein Browser konnte diesen Link öffnen:\n{link}",
+  "settings_failed": "Die Einstellungen von Browser Picker konnten nicht geöffnet werden:\n{err}"
+}

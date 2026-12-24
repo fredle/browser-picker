@@ -1,0 +1,19 @@
+{
+  "open_link_in": "Ouvrir le lien dans…",
+  "opens": "S’ouvre dans : {domain}",
+  "resolving": "Résolution du lien protégé…",
+  "not_default_warn": "Pas votre navigateur par défaut : cliquez pour le configurer",
+  "no_profiles": "Aucun profil Chrome ou Edge trouvé.",
+  "hint_scroll": "1–9 pour choisir  ·  défiler pour voir plus  ·  clic droit pour un défaut  ·  Esc pour annuler",
+  "hint": "1–9 pour choisir  ·  clic droit pour un défaut  ·  Esc pour annuler",
+  "manage_defaults": "Gérer les défauts…",
+  "default_word": "Par défaut",
+  "remove_default": "Supprimer le défaut pour {domain}",
+  "always_use": "Toujours utiliser {profile} pour {domain}",
+  "install_failed": "Échec de l’enregistrement auprès de Windows :\n{err}",
+  "install_done": "Browser Picker est enregistré auprès de Windows.\n\nDernière étape : Windows ne permet de choisir un navigateur par défaut qu’à la main. Cliquez sur OK pour ouvrir Applications par défaut, puis définissez Browser Picker pour HTTP et HTTPS.",
+  "uninstall_done": "Browser Picker a été désinscrit.\n\nPensez à choisir un autre navigateur par défaut dans Paramètres > Applications > Applications par défaut.",
+  "bad_link": "Ce n'est pas un lien web, il n'a donc pas été ouvert :\n{link}",
+  "no_browser": "Aucun navigateur n'a pu ouvrir ce lien :\n{link}",
+  "settings_failed": "Impossible d'ouvrir les paramètres de Browser Picker :\n{err}"
+}

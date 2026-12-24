@@ -1,0 +1,19 @@
+{
+  "open_link_in": "Abrir link em…",
+  "opens": "Abre em: {domain}",
+  "resolving": "Resolvendo link protegido…",
+  "not_default_warn": "Não é o seu navegador padrão: clique para configurar",
+  "no_profiles": "Nenhum perfil do Chrome ou do Edge encontrado.",
+  "hint_scroll": "1–9 para escolher  ·  role para ver mais  ·  clique direito para definir padrão  ·  Esc para cancelar",
+  "hint": "1–9 para escolher  ·  clique direito para definir padrão  ·  Esc para cancelar",
+  "manage_defaults": "Gerenciar padrões…",
+  "default_word": "Padrão",
+  "remove_default": "Remover padrão de {domain}",
+  "always_use": "Sempre usar {profile} para {domain}",
+  "install_failed": "Não foi possível registrar no Windows:\n{err}",
+  "install_done": "O Browser Picker está registrado no Windows.\n\nÚltima etapa: o Windows só permite escolher o navegador padrão manualmente. Clique em OK para abrir Aplicativos padrão e defina o Browser Picker para HTTP e HTTPS.",
+  "uninstall_done": "O registro do Browser Picker foi removido.\n\nLembre-se de escolher outro navegador padrão em Configurações > Aplicativos > Aplicativos padrão.",
+  "bad_link": "Isto não é um link da web, por isso não foi aberto:\n{link}",
+  "no_browser": "Nenhum navegador conseguiu abrir este link:\n{link}",
+  "settings_failed": "Não foi possível abrir as configurações do Browser Picker:\n{err}"
+}

@@ -1,0 +1,15 @@
+[package]
+name = "browser_picker"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+browser_picker_core.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"]
+
+[build-dependencies]
+winresource.workspace = true

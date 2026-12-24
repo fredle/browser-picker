@@ -1,0 +1,19 @@
+{
+  "open_link_in": "Bağlantıyı şununla aç…",
+  "opens": "Açılacak adres: {domain}",
+  "resolving": "Korumalı bağlantı çözümleniyor…",
+  "not_default_warn": "Varsayılan tarayıcınız değil — ayarlamak için tıklayın",
+  "no_profiles": "Chrome veya Edge profili bulunamadı.",
+  "hint_scroll": "1–9 seçer  ·  daha fazlası için kaydırın  ·  varsayılan için sağ tıklayın  ·  Esc iptal eder",
+  "hint": "1–9 seçer  ·  varsayılan için sağ tıklayın  ·  Esc iptal eder",
+  "manage_defaults": "Varsayılanları yönet…",
+  "default_word": "Varsayılan",
+  "remove_default": "{domain} için varsayılanı kaldır",
+  "always_use": "{domain} için her zaman {profile} kullan",
+  "install_failed": "Windows'a kaydedilemedi:\n{err}",
+  "install_done": "Browser Picker Windows'a kaydedildi.\n\nSon adım: Windows varsayılan tarayıcıyı yalnızca elle seçmenize izin verir. Varsayılan uygulamaları açmak için Tamam'a tıklayın, ardından Browser Picker'ı HTTP ve HTTPS için ayarlayın.",
+  "uninstall_done": "Browser Picker kaydı kaldırıldı.\n\nAyarlar > Uygulamalar > Varsayılan uygulamalar bölümünden başka bir varsayılan tarayıcı seçmeyi unutmayın.",
+  "bad_link": "Bu bir web bağlantısı değil, bu yüzden açılmadı:\n{link}",
+  "no_browser": "Hiçbir tarayıcı bu bağlantıyı açamadı:\n{link}",
+  "settings_failed": "Browser Picker ayarları açılamadı:\n{err}"
+}

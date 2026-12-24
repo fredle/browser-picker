@@ -1,0 +1,143 @@
+# Browser Picker 0.2: how it is put together
+
+Two programs and a library, in one Cargo workspace. Both programs install into the same folder.
+
+| Crate | Output | What it is |
+|---|---|---|
+| `crates/core` | library | All logic, no UI: links, rules, browsers, storage, launching, registration. Only `serde`, `serde_json`, `windows`. |
+| `crates/picker` | `browser_picker.exe` | What Windows starts for every link, and Velopack's main exe. Opens by rule and exits, or shows the native popup. No egui, wgpu, velopack or HTTP crate here: every import is paid for on every click. |
+| `crates/settings` | `browser_picker_settings.exe` | Rules, setup guide, custom browsers, updates (egui + velopack). |
+
+Both link the C runtime statically (`.cargo/config.toml`). The picker loads `winhttp`, `shell32`, `advapi32` and other
+rarely used DLLs only on first use (`crates/picker/build.rs`); add any DLL the rule path does not need to that list.
+
+## What happens to a link
+
+`picker/main.rs::open`: sample Shift, `Store::open`, `decide::open_or_ask`.
+
+1. `Link::parse` accepts http(s) only; nothing else can reach a browser, because `launch` takes a `Link`.
+2. If the link is wrapped and carries its destination, it is decoded offline (always on). Rules are tried on the
+   destination first, then on the link as clicked. **The clicked link is always what is launched.**
+3. First matching rule wins. `browsers::resolve` probes only the browser that rule names.
+4. Otherwise a `decide::Request { link, why }` goes to the popup. `why` is `NoRule`, `Bypassed` (Shift),
+   `TargetMissing` (the rule's browser or profile is gone) or `LaunchFailed`: tell the user about the last two.
+5. If the popup cannot be shown, `decide::open_anywhere` opens the link in the first browser that works.
+
+## Data files
+
+`%APPDATA%\Highbough\BrowserPicker` (roaming, and outside the Velopack folder, which an uninstall deletes):
+
+| File | Holds | Written by |
+|---|---|---|
+| `rules.json` | array of `{pattern, type, browser, dir, private}` | user actions |
+| `settings.json` | `unwrap_wrapped_links`, `custom_browsers`, `hidden`, `order` | user actions |
+| `state.json` | `rate`, `last_used`, `update_available` | often, by itself |
+| `*.bad` | copy of a file that was damaged | automatic |
+
+First use copies the old files from `%LOCALAPPDATA%\BrowserPicker` and leaves them there. `state.json` is written last and
+marks that as done. Unknown fields are preserved.
+
+Overrides for tests and development. **Set all of them**, or a run uses real rules, real browsers or the real registration:
+
+| Variable | Effect |
+|---|---|
+| `BROWSER_PICKER_DATA` | data folder (also turns migration off) |
+| `BROWSER_PICKER_LEGACY_DATA` | folder to migrate from |
+| `BROWSER_PICKER_REG` | subkey of HKCU used instead of the whole registry, e.g. `Software\Highbough\Test` (delete it afterwards) |
+| `BROWSER_PICKER_LANG` | language, e.g. `de`, `zh-Hant` |
+| `LOCALAPPDATA`, `APPDATA`, `ProgramFiles`, `ProgramFiles(x86)`, `ProgramW6432` | where browsers and profiles are looked for |
+
+## Core API
+
+```rust
+let store = Store::open();                        // cheap; migrates once
+let Loaded { value, issue } = store.rules();      // also .settings(), .state(); issue: tell the user
+store.update_settings(|s| s.hidden.push(key))?;   // lock, fresh read, your change, atomic write
+store.add_rule(rule)?;                            // -> (rules, Added { replaced })
+store.update_rule(&old_key, rule)?;               // in place, keeps priority
+store.remove_rule(&key)?;                         // -> (rules, Option<(index, rule)>), for Undo:
+store.restore_rule(index, rule)?;
+store.move_rule(&key, new_index)?;
+```
+
+There is no "save": never keep a list and write it back. Change it through `update_*` and show what comes back.
+
+- **`rules`**: `Rule::new(Kind::Site, "github.com", target)`, `RuleKey`, `Target { browser, dir, private }`.
+  Kinds: `Site` (host or any subdomain, for all new rules), `Domain` (glob on host), `Pattern` (glob on the link), `Url`.
+  `infer(text)` suggests a rule from anything pasted, with `problem` and narrower `alternatives`; `validate(kind, pattern)`
+  for the edit form; `explain(url, rules)` names the winner, why, and later rules that also match;
+  `for_site(host, rules)` finds what "always use" set.
+- **`browsers`**: `discover(&Roots::system(), &settings)` gives a `Catalog`. `catalog.choices(&settings)` is what to offer
+  (user's order, hidden removed); `catalog.all()` is everything, for the settings lists. A `Choice` has `target`,
+  `browser_name`, `profile_name`, `email`, `picture` (PNG or ICO), `exe` (for its icon) and `private`. Private mode is an
+  action on a choice: open `Target { private: true, ..choice.target }`. `catalog.opener(&target)` then `launch::launch`.
+  For a rule use `browsers::resolve(&target, &roots, || settings)`, which answers exactly as the link handler will.
+- Keys for `hidden` and `order` come from `Target::key()`: `chrome/Profile 1`, `firefox`, `edge|private`. A browser's id
+  alone in `hidden` hides all of it. Rules still open hidden entries.
+- **`launch`**: `launch(&opener, &link) -> Result<(), LaunchError>`, `open_settings(&["--rule", url])`.
+- **`default_browser`**: `status()`, `current_default_name()`, `missing_schemes()`, `open_default_apps_settings()`.
+  **`registration::register()`** always registers `browser_picker.exe`, from either program.
+- **`lang`**: `Lang::system()`, `fill("{x}", ..)`, `runs("**bold**")`.
+
+## The popup
+
+Entry point, in `crates/picker/src/popup.rs`:
+
+```rust
+pub fn run(request: &Request, store: &Store, roots: &Roots) -> Result<(), NotShown>
+```
+
+Return when the window has closed. `Err(NotShown)` only if no window ever appeared (the caller then opens the link
+elsewhere); after that, a browser that fails to start is the popup's to report, with the link still there.
+
+It should:
+
+- Read `store.settings()`, `store.state()`, then `browsers::discover`. Discovery can run after the window is created.
+- Show `link.effective_host()` / `effective_url()`; open `link` itself.
+- After a successful launch: `store.update_state(|s| { s.last_used = Some(target); s.record_good_session(); })`.
+  Launch first, bookkeeping second.
+- "Always use": `store.add_rule(Rule::new(Kind::Site, link.effective_host(), target))`.
+- If `settings.unwrap_wrapped_links`, call `Resolver::start(&link, wake)`, where `wake` posts a message to the window; then
+  `poll()`, and on `Found(url)` call `link.set_resolved(&url)`. Rules can then match: ask `decide::decide(&link, ..)` again.
+- Settings: `launch::open_settings(&[])`, or `&["--rule", link.url()]` to add a rule there.
+
+**One popup at a time.** `main` calls `handoff::claim` before `run`, so `run` is only reached by the process that owns the
+popup. A second click hands its link over instead. The window must therefore:
+
+- register its class as `handoff::CLASS_NAME`, and be a top-level window (not message-only);
+- answer `WM_COPYDATA` with `handoff::receive(lparam)`: `Some(link)` means take it and return 1, `None` means return 0.
+  Only checked http(s) links come out. Add the link to a queue; the sender has already tried the rules.
+- answer quickly. After 1.5 s the sender gives up and shows its own window.
+
+If the window closes between two clicks, the next process becomes the popup.
+
+## The settings app
+
+Arguments: none, `--first-run` (straight after install), `--rule <url>` (start with a rule for this link). Today's `ui.rs` is
+the old screen on the new core, to be replaced. The popup screen and its avatar drawing are gone from it; `avatar.rs` stays.
+
+- `update.rs` is the only place updates are applied. `VelopackApp` runs with auto-apply off. Put the version found in
+  `state.update_available` so the popup can mention it.
+- After an update Velopack restarts `browser_picker.exe` with no arguments, which opens the settings app again.
+- wgpu is limited to DX12 (AMD's OpenGL driver crashed at start) and the low-power adapter; accesskit is on.
+
+## Velopack
+
+`browser_picker.exe` answers the hooks itself (`route.rs`, checked against velopack 1.2.0 `app.rs`):
+`--veloapp-install`, `--veloapp-updated` (register, move the data), `--veloapp-obsolete` (nothing), `--veloapp-uninstall`
+(unregister; the user's data stays), each followed by a version. `VELOPACK_FIRSTRUN` in the environment opens the settings app
+with `--first-run`.
+
+## Text
+
+`i18n/popup/<lang>.json` and `i18n/settings/<lang>.json`; run `node i18n/gen.mjs` after a change. A missing translation is
+English with a warning; `--strict` (used by the release) makes it an error. Use `i18n::t().key` in either program.
+
+## Not handled
+
+Firefox's new profile groups (one entry per group: they live in SQLite), Opera's own profiles, browsers installed as Store
+packages that do not register under `StartMenuInternet`, and which Firefox profile belongs to which of several installs.
+
+A custom browser may be a batch file. The link reaches it quoted and escaped, but a batch file that strips the quotes
+(`%~1` instead of `%1`) lets cmd.exe run whatever follows an `&` in a link. The settings app should say so when a `.bat` or
+`.cmd` is added.

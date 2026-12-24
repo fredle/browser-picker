@@ -1,0 +1,19 @@
+{
+  "open_link_in": "Open link in…",
+  "opens": "Opens: {domain}",
+  "resolving": "Resolving protected link…",
+  "not_default_warn": "Not your default browser — click to set up",
+  "no_profiles": "No Chrome or Edge profiles found.",
+  "hint_scroll": "1–9 to pick  ·  scroll for more  ·  right-click to set a default  ·  Esc to cancel",
+  "hint": "1–9 to pick  ·  right-click to set a default  ·  Esc to cancel",
+  "manage_defaults": "Manage defaults…",
+  "default_word": "Default",
+  "remove_default": "Remove default for {domain}",
+  "always_use": "Always use {profile} for {domain}",
+  "install_failed": "Could not register with Windows:\n{err}",
+  "install_done": "Browser Picker is registered with Windows.\n\nLast step: Windows only lets you choose a default browser by hand. Click OK to open Default apps, then set Browser Picker for HTTP and HTTPS.",
+  "uninstall_done": "Browser Picker has been unregistered.\n\nRemember to pick a different default browser in Settings > Apps > Default apps.",
+  "bad_link": "This is not a web link, so it was not opened:\n{link}",
+  "no_browser": "No browser could open this link:\n{link}",
+  "settings_failed": "Could not open the Browser Picker settings:\n{err}"
+}

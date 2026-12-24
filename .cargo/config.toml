@@ -1,0 +1,4 @@
+# The C runtime is linked in: no vcruntime140.dll to find and load on every
+# link click, and no dependency on the Visual C++ redistributable.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

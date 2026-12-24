@@ -1,0 +1,19 @@
+{
+  "open_link_in": "リンクを開くブラウザー…",
+  "opens": "開き先: {domain}",
+  "resolving": "保護されたリンクを解決しています…",
+  "not_default_warn": "既定のブラウザーではありません。クリックして設定",
+  "no_profiles": "Chrome または Edge のプロファイルが見つかりません。",
+  "hint_scroll": "1～9 で選択  ·  スクロールで続きを表示  ·  右クリックで既定を設定  ·  Esc でキャンセル",
+  "hint": "1～9 で選択  ·  右クリックで既定を設定  ·  Esc でキャンセル",
+  "manage_defaults": "既定を管理…",
+  "default_word": "既定",
+  "remove_default": "{domain} の既定を解除",
+  "always_use": "{domain} には常に {profile} を使う",
+  "install_failed": "Windows に登録できませんでした。\n{err}",
+  "install_done": "Browser Picker を Windows に登録しました。\n\n最後の手順: Windows では、既定のブラウザーは手動でしか選べません。[OK] をクリックして既定のアプリを開き、HTTP と HTTPS に Browser Picker を設定してください。",
+  "uninstall_done": "Browser Picker の登録を解除しました。\n\n設定 > アプリ > 既定のアプリ で、別の既定のブラウザーを選ぶのをお忘れなく。",
+  "bad_link": "Web リンクではないため、開きませんでした:\n{link}",
+  "no_browser": "このリンクを開けるブラウザーがありませんでした:\n{link}",
+  "settings_failed": "Browser Picker の設定を開けませんでした:\n{err}"
+}
