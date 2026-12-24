@@ -116,7 +116,8 @@ fn visuals(theme: egui::Theme, p: Palette) -> egui::Visuals {
     v.window_stroke = Stroke::new(1.0, p.border);
     v.selection.bg_fill = p.accent.gamma_multiply(0.35);
     v.selection.stroke = Stroke::new(1.5, p.accent);
-    let radius = CornerRadius::same(6);
+    // Small enough that a check box does not look like a radio button.
+    let radius = CornerRadius::same(4);
     let w = &mut v.widgets;
     for (state, fill, line) in [
         (&mut w.noninteractive, p.card_fill, Stroke::new(1.0, p.border)),

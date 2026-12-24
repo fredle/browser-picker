@@ -1,6 +1,6 @@
 //! The Rules tab: add, test, and the list in the order it is followed.
 
-use super::widgets::{self, follow_focus, icon_button, muted, named_button, primary};
+use super::widgets::{self, follow_focus, icon_button, muted, primary};
 use super::{App, Toast, Undo};
 use crate::i18n::Texts;
 use crate::model::words;
@@ -421,7 +421,11 @@ impl App {
 
         // Buttons are measured so the words get exactly what is left.
         let gap = ui_row.spacing().item_spacing.x;
-        let buttons = 2.0 * 30.0 + widgets::width_of(ui_row, t.edit) + widgets::width_of(ui_row, t.delete) + 4.0 * gap;
+        let narrow = widgets::is_narrow(rect.width());
+        let buttons = 2.0 * widgets::ICON
+            + widgets::row_button_width(ui_row, narrow, t.edit)
+            + widgets::row_button_width(ui_row, narrow, t.delete)
+            + 4.0 * gap;
         let room = (ui_row.available_width() - buttons).max(60.0);
         ui_row.allocate_ui_with_layout(egui::vec2(room, inner.height()), egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_min_width(room);
@@ -453,8 +457,10 @@ impl App {
         let up = icon_button(ui_row, "\u{25B2}", &fill(t.move_up, &[("name", &words)]), movable && index > 0);
         let down =
             icon_button(ui_row, "\u{25BC}", &fill(t.move_down, &[("name", &words)]), movable && index + 1 < count);
-        let edit = named_button(ui_row, t.edit, &fill(t.edit_named, &[("name", &words)]));
-        let delete = named_button(ui_row, t.delete, &fill(t.delete_named, &[("name", &words)]));
+        let name = fill(t.edit_named, &[("name", &words)]);
+        let edit = widgets::row_button(ui_row, narrow, widgets::EDIT, t.edit, &name);
+        let name = fill(t.delete_named, &[("name", &words)]);
+        let delete = widgets::row_button(ui_row, narrow, widgets::DELETE, t.delete, &name);
         for response in [&up, &down, &edit, &delete] {
             follow_focus(response);
         }

@@ -87,11 +87,13 @@ impl App {
         ui.spacing_mut().item_spacing.y = 4.0;
         let mut number = 0;
         let count = all.len();
+        // With a custom entry about, every row leaves room for its buttons.
+        let columns = all.iter().any(|c| c.target.browser == CUSTOM);
         for (index, choice) in all.into_iter().enumerate() {
             let shown = self.data.is_shown(&choice.target);
             number += usize::from(shown);
             let key = (shown && number <= 9).then_some(number);
-            self.browser_row(ui, index, count, key, &choice, shown, &mut acts);
+            self.browser_row(ui, index, count, key, &choice, shown, columns, &mut acts);
         }
         for entry in broken {
             ui.push_id(("broken", &entry.name), |ui| {
@@ -158,6 +160,7 @@ impl App {
         key: Option<usize>,
         choice: &Choice,
         shown: bool,
+        columns: bool,
         acts: &mut Vec<Act>,
     ) {
         let t = self.t;
@@ -194,9 +197,13 @@ impl App {
         }
 
         let gap = row.spacing().item_spacing.x;
-        let mut buttons = widgets::width_of(row, t.show) + 24.0 + 2.0 * 30.0 + 3.0 * gap;
-        if custom {
-            buttons += widgets::width_of(row, t.edit) + widgets::width_of(row, t.delete) + 2.0 * gap;
+        let narrow = widgets::is_narrow(rect.width());
+        let show = if narrow { "" } else { t.show };
+        let mut buttons = widgets::width_of(row, show) + 24.0 + 2.0 * widgets::ICON + 3.0 * gap;
+        if columns {
+            buttons += widgets::row_button_width(row, narrow, t.edit)
+                + widgets::row_button_width(row, narrow, t.delete)
+                + 2.0 * gap;
         }
         let room = (row.available_width() - buttons - gap).max(60.0);
         row.allocate_ui_with_layout(egui::vec2(room, inner.height()), egui::Layout::top_down(egui::Align::Min), |ui| {
@@ -213,9 +220,10 @@ impl App {
         });
 
         let mut on = shown;
-        let check = row.checkbox(&mut on, t.show);
+        let check = row.checkbox(&mut on, show);
         let show_name = fill(t.show_named, &[("name", &name)]);
         check.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, on, &show_name));
+        let check = check.on_hover_text(&show_name);
         follow_focus(&check);
         if check.changed() {
             acts.push(Act::Show(choice.clone(), on));
@@ -232,8 +240,10 @@ impl App {
         }
         if custom {
             let entry = choice.target.dir.clone().unwrap_or_default();
-            let edit = named_button(row, t.edit, &fill(t.edit_named, &[("name", &name)]));
-            let delete = named_button(row, t.delete, &fill(t.delete_named, &[("name", &name)]));
+            let label = fill(t.edit_named, &[("name", &name)]);
+            let edit = widgets::row_button(row, narrow, widgets::EDIT, t.edit, &label);
+            let label = fill(t.delete_named, &[("name", &name)]);
+            let delete = widgets::row_button(row, narrow, widgets::DELETE, t.delete, &label);
             follow_focus(&edit);
             follow_focus(&delete);
             if edit.clicked() {
