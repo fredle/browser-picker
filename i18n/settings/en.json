@@ -98,7 +98,7 @@
   "test_also": "Also matching, but lower in the list: rule {list}.",
   "test_destination": "This protected link goes to {url}",
   "test_lookup": "Where this protected link goes is looked up when you click it.",
-  "browsers_intro": "This is the order in the picker. The first nine get the number keys.",
+  "browsers_intro": "This is the order in the picker. The first ten get the number keys (0 is the tenth).",
   "show": "Show",
   "show_named": "Show {name}",
   "no_browsers": "No browsers found.",
