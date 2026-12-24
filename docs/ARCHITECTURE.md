@@ -102,6 +102,8 @@ Win32 window that draws itself with GDI: no toolkit, no GPU.
 - The link is launched first; `last_used`, the rule and the rating count are saved after. A rule is saved only if the launch worked.
 - Losing the front closes the popup, except in its first 500 ms, for 4 s after a browser start when more links wait, and
   while the settings app it started is open.
+- Keys held from before the popup only repeat, and are ignored. After a program that hangs had the keyboard, Windows can call a
+  new press a repeat, and `GetAsyncKeyState` is wrong too; a "repeat" first heard after the repeat delay counts as a press.
 - Once a day, after the popup has closed, it notes `update_checked` in `state.json` and starts the settings app hidden with
   `--check-updates`, which must only look, write `update_available`, and end.
 - Looking at it: `BP_SAMPLES=<folder> cargo test -p browser_picker samples -- --ignored` draws every language, high contrast and

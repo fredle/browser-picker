@@ -36,6 +36,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 use windows::Win32::UI::Accessibility::UiaRootObjectId;
 use windows::Win32::UI::HiDpi::{
@@ -110,6 +111,8 @@ struct App {
     hover: Option<Id>,
     pressed: Option<Id>,
     keyboard: Keyboard,
+    /// When the keyboard became ours, on the clock of `GetMessageTime`.
+    keyboard_since: u32,
     /// A second click of a double click must not choose for the next link.
     deaf_until: Instant,
 
@@ -219,6 +222,7 @@ impl<'a> Shell<'a> {
                 hover: None,
                 pressed: None,
                 keyboard: Keyboard::default(),
+            keyboard_since: 0,
                 deaf_until: now,
                 faces: Vec::new(),
                 face_feed: None,
@@ -421,7 +425,7 @@ impl<'a> Shell<'a> {
             let Ok(mut app) = self.app.try_borrow_mut() else { return };
             let was = std::mem::replace(&mut app.active, active);
             if active {
-                app.keyboard.begin(keys_down());
+                app.keyboard_since = unsafe { GetTickCount() };
                 app.took_back = false;
                 back = std::mem::take(&mut app.aside);
             } else {
@@ -812,6 +816,11 @@ impl<'a> Shell<'a> {
             alt: down(VK_MENU),
             shift: down(VK_SHIFT),
             num_lock: unsafe { GetKeyState(VK_NUMLOCK.0 as i32) } & 1 != 0,
+            late: {
+                let had = unsafe { GetMessageTime() } as u32;
+                let had = had.wrapping_sub(self.app.borrow().keyboard_since) as i32;
+                had > repeat_delay() + 150
+            },
         };
         self.hide_tip();
         let action = {
@@ -1068,7 +1077,7 @@ impl<'a> Shell<'a> {
             _ if self.app.try_borrow_mut().map_or(true, |a| a.closing) => return None,
             WM_KEYDOWN => self.key(w.0 as u16, l),
             WM_KEYUP => {
-                self.app.borrow_mut().keyboard.up(w.0 as u16, (l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
+                self.app.borrow_mut().keyboard.up((l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
             }
             WM_MOUSEMOVE => self.hover(x, y),
             WM_MOUSELEAVE => {
@@ -1180,23 +1189,12 @@ fn start(opener: &browsers::Opener, link: &Link) -> Result<(), LaunchError> {
     launch::launch(opener, link)
 }
 
-/// The keys that are really down now. Windows can also believe in keys that
-/// came up while a hanging program had the keyboard; it is put right, or a
-/// Ctrl let go long ago would turn every key into a shortcut.
-fn keys_down() -> Vec<u16> {
-    let held: Vec<u16> = (1..=254u16).filter(|vk| unsafe { GetAsyncKeyState(*vk as i32) } < 0).collect();
-    let mut believed = [0u8; 256];
-    unsafe {
-        if GetKeyboardState(&mut believed).is_ok() {
-            for (vk, state) in believed.iter_mut().enumerate() {
-                if !held.contains(&(vk as u16)) {
-                    *state &= 0x7f; // the low bit is Num Lock and the like
-                }
-            }
-            let _ = SetKeyboardState(&believed);
-        }
-    }
-    held
+/// Milliseconds a key is held before it repeats, from Windows' settings.
+fn repeat_delay() -> i32 {
+    let mut step = 1i32; // 0 to 3, a quarter of a second each
+    let asked = Some(&raw mut step as *mut _);
+    let _ = unsafe { SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, asked, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+    (step.clamp(0, 3) + 1) * 250
 }
 
 fn work_area(monitor: HMONITOR) -> Rect {
