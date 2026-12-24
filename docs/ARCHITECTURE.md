@@ -31,7 +31,7 @@ rarely used DLLs only on first use (`crates/picker/build.rs`); add any DLL the r
 |---|---|---|
 | `rules.json` | array of `{pattern, type, browser, dir, private}` | user actions |
 | `settings.json` | `unwrap_wrapped_links`, `custom_browsers`, `hidden`, `order` | user actions |
-| `state.json` | `rate`, `last_used`, `update_available` | often, by itself |
+| `state.json` | `rate`, `last_used`, `update_available`, `update_checked` | often, by itself |
 | `*.bad` | copy of a file that was damaged | automatic |
 
 First use copies the old files from `%LOCALAPPDATA%\BrowserPicker` and leaves them there. `state.json` is written last and
@@ -81,26 +81,37 @@ There is no "save": never keep a list and write it back. Change it through `upda
 
 ## The popup
 
-Entry point, in `crates/picker/src/popup.rs`:
+`crates/picker/src/popup/`, entered through `popup::run(&request, &store, &roots) -> Result<(), NotShown>`. It returns when
+the window has closed; `Err(NotShown)` only if no window ever appeared (the caller then opens the link elsewhere). A plain
+Win32 window that draws itself with GDI: no toolkit, no GPU.
 
-```rust
-pub fn run(request: &Request, store: &Store, roots: &Roots) -> Result<(), NotShown>
-```
+| File | Holds | Needs a window |
+|---|---|---|
+| `address.rs` | the host, its owner's part, and tricks made harmless | no |
+| `keys.rs` | which key was meant: digits by position, held keys ignored | no |
+| `model.rs` | everything shown, and what a key or click does (`Action`) | no |
+| `layout.rs` | where it goes, from measured text; also the window's place | no |
+| `theme.rs`, `paint.rs` | Windows' colours and text size; drawing into a bitmap | no |
+| `pictures.rs` | photos and icons (WIC), on a thread after the first paint | no |
+| `uia.rs` | UI Automation: a snapshot for screen readers | reads one |
+| `window.rs` | messages, focus, launching, the queue | is it |
 
-Return when the window has closed. `Err(NotShown)` only if no window ever appeared (the caller then opens the link
-elsewhere); after that, a browser that fails to start is the popup's to report, with the link still there.
-
-It should:
-
-- Read `store.settings()`, `store.state()`, then `browsers::discover`. Discovery can run after the window is created.
-- Show `link.effective_host()` / `effective_url()`; open `link` itself.
-- After a successful launch: `store.update_state(|s| { s.last_used = Some(target); s.record_good_session(); })`.
-  Launch first, bookkeeping second.
-- "Always use": `store.add_rule(Rule::new(Kind::Site, link.effective_host(), target))`.
-- If `settings.unwrap_wrapped_links`, call `Resolver::start(&link, wake)`, where `wake` posts a message to the window; then
-  `poll()`, and on `Found(url)` call `link.set_resolved(&url)`. Rules can then match: ask `decide::decide(&link, ..)` again.
-- Settings: `launch::open_settings(&[])`, or `&["--rule", link.url()]` to add a rule there.
-
+- To add something on screen: an `Id` and its behaviour in `model.rs`, its place in `layout.rs`, its name in `uia.rs`. The tests
+  then check it for overlaps in all languages, scalings and text sizes.
+- `App` is never borrowed while calling anything that can send the window a message (`SetWindowPos`, `ShowWindow`, ...).
+- The link is launched first; `last_used`, the rule and the rating count are saved after. A rule is saved only if the launch worked.
+- Links are opened through `Shell::launch` only: Windows can hand our window messages from inside `CreateProcess`, and it must not
+  close or act until the result is known. `core::launch` also stops Windows' own message about a damaged program, which would
+  block us, with the *thread* error mode; the browser would inherit the process one.
+- Losing the front closes the popup, except after a launch that failed (Windows shows a message of its own), in its first 500 ms, for 4 s after a browser start when more links wait, and
+  while the settings app it started is open.
+- Keys held from before the popup only repeat, and are ignored. After a program that hangs had the keyboard, Windows can call a
+  new press a repeat, and `GetAsyncKeyState` is wrong too; a "repeat" first heard after the repeat delay counts as a press.
+- Once a day, after the popup has closed, it notes `update_checked` in `state.json` and starts the settings app hidden with
+  `--check-updates`, which must only look, write `update_available`, and end.
+- Looking at it: `BP_SAMPLES=<folder> cargo test -p browser_picker samples -- --ignored` draws every language, high contrast and
+  200 % text without a window. Debug builds take `BP_FAKE_ANSWER=2000|https://a.test/` for the mail filter's answer. Light or
+  dark comes from the (stand-in) registry.
 **One popup at a time.** `main` calls `handoff::claim` before `run`, so `run` is only reached by the process that owns the
 popup. A second click hands its link over instead. The window must therefore:
 

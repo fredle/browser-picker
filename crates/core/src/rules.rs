@@ -70,15 +70,27 @@ pub struct Target {
 impl Target {
     /// The browser itself, with whichever profile it chooses.
     pub fn browser(id: &str) -> Target {
-        Target { browser: id.into(), dir: None, private: false }
+        Target {
+            browser: id.into(),
+            dir: None,
+            private: false,
+        }
     }
 
     pub fn profile(id: &str, dir: &str) -> Target {
-        Target { browser: id.into(), dir: Some(dir.into()), private: false }
+        Target {
+            browser: id.into(),
+            dir: Some(dir.into()),
+            private: false,
+        }
     }
 
     pub fn private(id: &str) -> Target {
-        Target { browser: id.into(), dir: None, private: true }
+        Target {
+            browser: id.into(),
+            dir: None,
+            private: true,
+        }
     }
 
     /// Stable text form, used in `Settings::hidden` and `order`: `chrome`,
@@ -110,11 +122,19 @@ pub struct Rule {
 
 impl Rule {
     pub fn new(kind: Kind, pattern: &str, target: Target) -> Rule {
-        Rule { pattern: pattern.trim().to_owned(), kind, target, extra: Map::new() }
+        Rule {
+            pattern: pattern.trim().to_owned(),
+            kind,
+            target,
+            extra: Map::new(),
+        }
     }
 
     pub fn key(&self) -> RuleKey {
-        RuleKey { kind: self.kind.clone(), pattern: self.pattern.clone() }
+        RuleKey {
+            kind: self.kind.clone(),
+            pattern: self.pattern.clone(),
+        }
     }
 }
 
@@ -128,26 +148,35 @@ pub struct RuleKey {
 
 impl RuleKey {
     pub fn new(kind: Kind, pattern: &str) -> RuleKey {
-        RuleKey { kind, pattern: pattern.trim().to_owned() }
+        RuleKey {
+            kind,
+            pattern: pattern.trim().to_owned(),
+        }
     }
 
     fn is(&self, rule: &Rule) -> bool {
-        self.kind == rule.kind && normal(&self.kind, &self.pattern) == normal(&rule.kind, &rule.pattern)
+        self.kind == rule.kind
+            && normal(&self.kind, &self.pattern) == normal(&rule.kind, &rule.pattern)
     }
 }
 
 impl PartialEq for RuleKey {
     fn eq(&self, other: &Self) -> bool {
-        self.kind == other.kind && normal(&self.kind, &self.pattern) == normal(&other.kind, &other.pattern)
+        self.kind == other.kind
+            && normal(&self.kind, &self.pattern) == normal(&other.kind, &other.pattern)
     }
 }
 
 fn normal(kind: &Kind, pattern: &str) -> String {
-    if *kind == Kind::Site { site_of(pattern) } else { pattern.to_lowercase() }
+    if *kind == Kind::Site {
+        site_of(pattern)
+    } else {
+        pattern.to_lowercase()
+    }
 }
 
 /// A site pattern as it is compared: the bare host, without `www.`.
-fn site_of(pattern: &str) -> String {
+pub fn site_of(pattern: &str) -> String {
     let pattern = pattern.trim();
     if pattern.parse::<std::net::Ipv6Addr>().is_ok() {
         return pattern.to_lowercase();
@@ -162,7 +191,10 @@ fn site_of(pattern: &str) -> String {
 /// Reads the saved list, skipping (and counting) entries that make no sense.
 pub fn parse(value: &Value) -> Option<(Vec<Rule>, usize)> {
     let entries = value.as_array()?;
-    let list: Vec<Rule> = entries.iter().filter_map(|v| Rule::deserialize(v).ok()).collect();
+    let list: Vec<Rule> = entries
+        .iter()
+        .filter_map(|v| Rule::deserialize(v).ok())
+        .collect();
     let skipped = entries.len() - list.len();
     Some((list, skipped))
 }
@@ -232,7 +264,12 @@ pub struct Match {
 pub fn find(link: &Link, rules: &[Rule]) -> Option<Match> {
     let first = |url: &str, host: &str, host_only: bool, on_destination: bool| {
         rules.iter().enumerate().find_map(|(index, rule)| {
-            why(rule, url, host, host_only).map(|why| Match { index, rule: rule.clone(), why, on_destination })
+            why(rule, url, host, host_only).map(|why| Match {
+                index,
+                rule: rule.clone(),
+                why,
+                on_destination,
+            })
         })
     };
     link.destination()
@@ -260,7 +297,9 @@ pub fn explain(text: &str, rules: &[Rule]) -> Result<Explanation, LinkError> {
             Some(d) if w.on_destination => (d.url.as_str(), d.host.as_str(), d.host_only),
             _ => (link.url(), link.host(), false),
         };
-        (w.index + 1..rules.len()).filter(|&i| why(&rules[i], url, host, host_only).is_some()).collect()
+        (w.index + 1..rules.len())
+            .filter(|&i| why(&rules[i], url, host, host_only).is_some())
+            .collect()
     });
     Ok(Explanation {
         host: link.effective_host().to_owned(),
@@ -274,9 +313,7 @@ pub fn explain(text: &str, rules: &[Rule]) -> Result<Explanation, LinkError> {
 fn parse_loosely(text: &str) -> Result<Link, LinkError> {
     let text = text.trim();
     match Link::parse(text) {
-        Err(LinkError::NotWeb) if bare_address(text) => {
-            Link::parse(&format!("https://{text}"))
-        }
+        Err(LinkError::NotWeb) if bare_address(text) => Link::parse(&format!("https://{text}")),
         other => other,
     }
 }
@@ -425,7 +462,11 @@ pub fn infer(text: &str) -> Inferred {
         {
             return give(Kind::Site, &site_of(site), None);
         }
-        let kind = if text.contains(['/', ':']) { Kind::Pattern } else { Kind::Domain };
+        let kind = if text.contains(['/', ':']) {
+            Kind::Pattern
+        } else {
+            Kind::Domain
+        };
         let problem = validate(&kind, text);
         return give(kind, text, problem);
     }
@@ -433,7 +474,10 @@ pub fn infer(text: &str) -> Inferred {
         Ok(link) => link,
         Err(e) => {
             let other_scheme = text.split_once(':').is_some_and(|(s, rest)| {
-                s.len() > 1 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b)) && !rest.is_empty()
+                s.len() > 1
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
+                    && !rest.is_empty()
             });
             let problem = match e {
                 LinkError::NotWeb if other_scheme => Problem::NotWeb,
@@ -447,11 +491,16 @@ pub fn infer(text: &str) -> Inferred {
     // The page itself, unless only the front page was given.
     let url = link.effective_url();
     if out.is_valid() && link.destination().is_none_or(|d| !d.host_only) {
-        let after = strip_web_scheme(url).unwrap_or(url).trim_start_matches(['/', '\\']);
+        let after = strip_web_scheme(url)
+            .unwrap_or(url)
+            .trim_start_matches(['/', '\\']);
         let path = after.find(['/', '?', '#']).map_or("", |i| &after[i..]);
         let folders = path.split(['?', '#']).next().unwrap_or("");
         if let Some(first) = folders.split('/').find(|s| !s.is_empty()) {
-            out.alternatives.push((Kind::Pattern, format!("*://{}/{first}*", link.effective_host())));
+            out.alternatives.push((
+                Kind::Pattern,
+                format!("*://{}/{first}*", link.effective_host()),
+            ));
         }
         if !matches!(path, "" | "/") {
             out.alternatives.push((Kind::Url, url.to_owned()));
@@ -472,7 +521,8 @@ pub fn validate(kind: &Kind, pattern: &str) -> Option<Problem> {
         Kind::Domain => !pattern.contains(|c: char| c.is_whitespace() || "/\\@#".contains(c)),
         // Links are never handed over with spaces or without a scheme.
         Kind::Pattern | Kind::Url => {
-            !pattern.contains(char::is_whitespace) && (is_glob(pattern) || Link::parse(pattern).is_ok())
+            !pattern.contains(char::is_whitespace)
+                && (is_glob(pattern) || Link::parse(pattern).is_ok())
         }
         Kind::Other(_) => true,
     };
@@ -488,7 +538,9 @@ fn looks_like_host(host: &str) -> bool {
             !label.is_empty()
                 && label.len() <= 63
                 && !label.starts_with('-')
-                && label.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+                && label
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
         })
 }
 
@@ -500,7 +552,11 @@ mod tests {
         Rule::new(
             Kind::from(kind.to_owned()),
             pattern,
-            Target { browser: browser.into(), dir: dir.map(Into::into), private: false },
+            Target {
+                browser: browser.into(),
+                dir: dir.map(Into::into),
+                private: false,
+            },
         )
     }
 
@@ -547,7 +603,10 @@ mod tests {
         assert_eq!(hit("https://a.com/x/y", &list), None);
         assert_eq!(hit("https://example.com/", &list), None);
         // A kind from the future is carried along and never matches.
-        assert_eq!(hit("https://a.com/", &[rule("regex", "*", "edge", None)]), None);
+        assert_eq!(
+            hit("https://a.com/", &[rule("regex", "*", "edge", None)]),
+            None
+        );
     }
 
     #[test]
@@ -561,14 +620,20 @@ mod tests {
         assert_eq!(hit("https://github.com\\@evil.net/", &list), Some(0));
         assert_eq!(hit("https://github.com@evil.net/", &list), None);
         // A leading www. on the pattern is ignored; a deeper one is not.
-        assert_eq!(hit("https://github.com/", &[site("www.github.com")]), Some(0));
+        assert_eq!(
+            hit("https://github.com/", &[site("www.github.com")]),
+            Some(0)
+        );
         assert_eq!(hit("https://github.com/", &[site("gist.github.com")]), None);
         // Addresses are not families of names.
         assert_eq!(hit("http://10.0.0.1/", &[site("0.0.1")]), None);
         assert_eq!(hit("http://10.0.0.1:8080/", &[site("10.0.0.1")]), Some(0));
         assert_eq!(hit("http://localhost:3000/", &[site("localhost")]), Some(0));
         assert_eq!(hit("http://[::1]/", &[site("[::1]")]), Some(0));
-        assert_eq!(hit("https://xn--mller-kva.de/", &[site("müller.de")]), Some(0));
+        assert_eq!(
+            hit("https://xn--mller-kva.de/", &[site("müller.de")]),
+            Some(0)
+        );
         assert_eq!(hit("https://a.com/", &[site("")]), None);
     }
 
@@ -584,29 +649,55 @@ mod tests {
         assert_eq!((m.index, m.on_destination), (0, false));
         // Only the site is known: rules about pages must not guess.
         let url = "https://url.uk.m.mimecastprotect.com/s/abc?domain=work.example";
-        assert_eq!(hit(url, &[rule("pattern", "https://work.example/*", "edge", None), site("work.example")]), Some(1));
+        assert_eq!(
+            hit(
+                url,
+                &[
+                    rule("pattern", "https://work.example/*", "edge", None),
+                    site("work.example")
+                ]
+            ),
+            Some(1)
+        );
     }
 
     #[test]
     fn explaining() {
-        let list = [rule("domain", "docs.*", "edge", None), site("example.com"), rule("pattern", "*docs*", "chrome", None)];
+        let list = [
+            rule("domain", "docs.*", "edge", None),
+            site("example.com"),
+            rule("pattern", "*docs*", "chrome", None),
+        ];
         let e = explain("https://docs.example.com/x", &list).unwrap();
         let w = e.winner.unwrap();
         assert_eq!((w.index, w.why), (0, Why::Host));
         assert_eq!(e.also, [1, 2]);
         let e = explain("www.example.com/x", &list).unwrap();
         assert_eq!(e.winner.unwrap().why, Why::Subdomain);
-        assert_eq!(explain("example.com", &list).unwrap().winner.unwrap().why, Why::SameSite);
+        assert_eq!(
+            explain("example.com", &list).unwrap().winner.unwrap().why,
+            Why::SameSite
+        );
         assert!(explain("https://nope.net", &list).unwrap().winner.is_none());
-        assert_eq!(explain("mailto:a@b.com", &list).unwrap_err(), LinkError::NotWeb);
-        let e = explain("https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.com%2F", &list).unwrap();
+        assert_eq!(
+            explain("mailto:a@b.com", &list).unwrap_err(),
+            LinkError::NotWeb
+        );
+        let e = explain(
+            "https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.com%2F",
+            &list,
+        )
+        .unwrap();
         assert_eq!(e.destination.as_deref(), Some("https://example.com/"));
         assert!(e.winner.unwrap().on_destination);
     }
 
     #[test]
     fn adding_replaces_equals_whatever_the_capitals() {
-        let mut list = vec![rule("domain", "b.com", "edge", None), rule("domain", "A.com", "edge", None)];
+        let mut list = vec![
+            rule("domain", "b.com", "edge", None),
+            rule("domain", "A.com", "edge", None),
+        ];
         let added = add(&mut list, rule("domain", "a.COM", "chrome", None));
         assert_eq!(patterns(&list), ["a.COM", "b.com"]);
         assert_eq!(added.replaced[0].0, 1);
@@ -625,7 +716,11 @@ mod tests {
     #[test]
     fn editing_keeps_the_position() {
         let mut list = vec![site("a.com"), site("b.com"), site("c.com")];
-        update(&mut list, &RuleKey::new(Kind::Site, "B.com"), rule("pattern", "*://b.com/app/*", "edge", Some("Profile 1")));
+        update(
+            &mut list,
+            &RuleKey::new(Kind::Site, "B.com"),
+            rule("pattern", "*://b.com/app/*", "edge", Some("Profile 1")),
+        );
         assert_eq!(patterns(&list), ["a.com", "*://b.com/app/*", "c.com"]);
         assert_eq!(list[1].target, Target::profile("edge", "Profile 1"));
         // Editing into an equal rule absorbs it, before or after.
@@ -633,7 +728,11 @@ mod tests {
         update(&mut list, &c, rule("site", "A.com", "edge", None));
         assert_eq!(patterns(&list), ["*://b.com/app/*", "A.com"]);
         // A vanished rule is added.
-        update(&mut list, &RuleKey::new(Kind::Site, "gone.com"), site("new.com"));
+        update(
+            &mut list,
+            &RuleKey::new(Kind::Site, "gone.com"),
+            site("new.com"),
+        );
         assert_eq!(patterns(&list), ["new.com", "*://b.com/app/*", "A.com"]);
     }
 
@@ -659,7 +758,11 @@ mod tests {
 
     #[test]
     fn what_was_set_for_a_site() {
-        let list = [rule("domain", "*.a.com", "edge", None), rule("domain", "a.com", "edge", None), site("b.com")];
+        let list = [
+            rule("domain", "*.a.com", "edge", None),
+            rule("domain", "a.com", "edge", None),
+            site("b.com"),
+        ];
         assert_eq!(for_site("a.com", &list).unwrap().pattern, "a.com");
         assert_eq!(for_site("www.b.com", &list).unwrap().pattern, "b.com");
         assert!(for_site("x.a.com", &list).is_none());
@@ -677,13 +780,29 @@ mod tests {
             ("localhost:3000", "site", "localhost"),
             ("http://192.168.1.1/admin", "site", "192.168.1.1"),
             ("*.github.com", "site", "github.com"),
-            ("*://*.atlassian.net/browse/*", "pattern", "*://*.atlassian.net/browse/*"),
+            (
+                "*://*.atlassian.net/browse/*",
+                "pattern",
+                "*://*.atlassian.net/browse/*",
+            ),
             ("git*.corp", "domain", "git*.corp"),
-            ("https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwork.example%2Fdoc", "site", "work.example"),
-            ("https://url.uk.m.mimecastprotect.com/s/abc?domain=work.example", "site", "work.example"),
+            (
+                "https://x.safelinks.protection.outlook.com/?url=https%3A%2F%2Fwork.example%2Fdoc",
+                "site",
+                "work.example",
+            ),
+            (
+                "https://url.uk.m.mimecastprotect.com/s/abc?domain=work.example",
+                "site",
+                "work.example",
+            ),
         ] {
             let i = infer(text);
-            assert_eq!((i.kind.as_str(), i.pattern.as_str(), i.problem), (kind, pattern, None), "{text}");
+            assert_eq!(
+                (i.kind.as_str(), i.pattern.as_str(), i.problem),
+                (kind, pattern, None),
+                "{text}"
+            );
         }
         for (text, problem) in [
             ("", Problem::Empty),
@@ -700,20 +819,33 @@ mod tests {
         let i = infer("https://github.com/foo/bar?x=1");
         assert_eq!(
             i.alternatives,
-            [(Kind::Pattern, "*://github.com/foo*".to_owned()), (Kind::Url, "https://github.com/foo/bar?x=1".to_owned())]
+            [
+                (Kind::Pattern, "*://github.com/foo*".to_owned()),
+                (Kind::Url, "https://github.com/foo/bar?x=1".to_owned())
+            ]
         );
         assert!(infer("https://github.com/").alternatives.is_empty());
         // Every suggestion matches the link it came from.
         for (kind, pattern) in i.alternatives {
             let r = Rule::new(kind, &pattern, Target::browser("edge"));
-            assert_eq!(hit("https://github.com/foo/bar?x=1", &[r]), Some(0), "{pattern}");
+            assert_eq!(
+                hit("https://github.com/foo/bar?x=1", &[r]),
+                Some(0),
+                "{pattern}"
+            );
         }
     }
 
     #[test]
     fn rules_that_could_never_match() {
-        assert_eq!(validate(&Kind::Domain, "https://github.com/x"), Some(Problem::NotAnAddress));
-        assert_eq!(validate(&Kind::Pattern, "github.com"), Some(Problem::NotAnAddress));
+        assert_eq!(
+            validate(&Kind::Domain, "https://github.com/x"),
+            Some(Problem::NotAnAddress)
+        );
+        assert_eq!(
+            validate(&Kind::Pattern, "github.com"),
+            Some(Problem::NotAnAddress)
+        );
         assert_eq!(validate(&Kind::Url, "https://a.com/x"), None);
         assert_eq!(validate(&Kind::Pattern, "*github*"), None);
         assert_eq!(validate(&Kind::Domain, "*.corp"), None);

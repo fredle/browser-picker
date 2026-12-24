@@ -27,6 +27,9 @@ pub struct State {
     pub last_used: Option<Target>,
     /// A newer version the settings app has seen, e.g. "0.2.1".
     pub update_available: Option<String>,
+    /// When the popup last had the settings app look for an update (seconds
+    /// since 1970).
+    pub update_checked: Option<u64>,
     pub(crate) extra: Map<String, Value>,
 }
 
@@ -38,6 +41,7 @@ impl State {
             rate: field(&mut extra, "rate", &mut skipped).unwrap_or_default(),
             last_used: field(&mut extra, "last_used", &mut skipped),
             update_available: field(&mut extra, "update_available", &mut skipped),
+            update_checked: field(&mut extra, "update_checked", &mut skipped),
             extra,
         };
         Some((state, skipped))
@@ -48,6 +52,7 @@ impl State {
         put(&mut out, "rate", Some(&self.rate));
         put(&mut out, "last_used", self.last_used.as_ref());
         put(&mut out, "update_available", self.update_available.as_ref());
+        put(&mut out, "update_checked", self.update_checked.as_ref());
         Value::Object(out)
     }
 
@@ -92,6 +97,7 @@ mod tests {
         let mut s = State::default();
         s.last_used = Some(Target::private("edge"));
         s.update_available = Some("0.3.0".into());
+        s.update_checked = Some(1_800_000_000);
         assert_eq!(State::parse(&s.to_value()), Some((s, 0)));
         let v = serde_json::json!({"rate": 5, "update_available": "1"});
         let (s, skipped) = State::parse(&v).unwrap();

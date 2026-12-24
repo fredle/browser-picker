@@ -1,6 +1,8 @@
 //! The 14 languages and the one place that decides which to use.
 
-use windows::Win32::Globalization::{GetUserDefaultLocaleName, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+use windows::Win32::Globalization::{
+    GetUserDefaultLocaleName, GetUserPreferredUILanguages, MUI_LANGUAGE_NAME,
+};
 use windows::core::PWSTR;
 
 /// For test runs and screenshots: a language code such as `de` or `zh-Hant`.
@@ -26,8 +28,20 @@ pub enum Lang {
 
 impl Lang {
     pub const ALL: [Lang; 14] = [
-        Lang::En, Lang::De, Lang::Fr, Lang::Es, Lang::It, Lang::Pt, Lang::Nl, Lang::Pl, Lang::Tr,
-        Lang::Ru, Lang::Ja, Lang::Ko, Lang::ZhHans, Lang::ZhHant,
+        Lang::En,
+        Lang::De,
+        Lang::Fr,
+        Lang::Es,
+        Lang::It,
+        Lang::Pt,
+        Lang::Nl,
+        Lang::Pl,
+        Lang::Tr,
+        Lang::Ru,
+        Lang::Ja,
+        Lang::Ko,
+        Lang::ZhHans,
+        Lang::ZhHant,
     ];
 
     /// Maps `de`, `pt-BR`, `zh-Hant-TW` and the like; unknown gets English.
@@ -70,10 +84,17 @@ pub fn system_locale() -> String {
     }
     unsafe {
         let (mut count, mut len) = (0u32, 0u32);
-        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut len).is_ok() && len > 1 {
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, None, &mut len).is_ok()
+            && len > 1
+        {
             let mut buf = vec![0u16; len as usize];
-            if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, Some(PWSTR(buf.as_mut_ptr())), &mut len)
-                .is_ok()
+            if GetUserPreferredUILanguages(
+                MUI_LANGUAGE_NAME,
+                &mut count,
+                Some(PWSTR(buf.as_mut_ptr())),
+                &mut len,
+            )
+            .is_ok()
             {
                 let end = buf.iter().position(|&c| c == 0).unwrap_or(0);
                 if end > 0 {
@@ -83,7 +104,11 @@ pub fn system_locale() -> String {
         }
         let mut buf = [0u16; 85];
         let n = GetUserDefaultLocaleName(&mut buf);
-        if n > 1 { String::from_utf16_lossy(&buf[..n as usize - 1]) } else { "en".to_owned() }
+        if n > 1 {
+            String::from_utf16_lossy(&buf[..n as usize - 1])
+        } else {
+            "en".to_owned()
+        }
     }
 }
 
@@ -128,7 +153,10 @@ mod tests {
 
     #[test]
     fn runs_split_on_bold_markers() {
-        assert_eq!(runs("a **b** c"), vec![("a ", false), ("b", true), (" c", false)]);
+        assert_eq!(
+            runs("a **b** c"),
+            vec![("a ", false), ("b", true), (" c", false)]
+        );
         assert_eq!(runs("**b** c"), vec![("b", true), (" c", false)]);
     }
 

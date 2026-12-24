@@ -20,7 +20,8 @@ const RESOLVABLE: &[&str] = &[
 
 /// `host` is `domain` or a subdomain of it.
 pub(crate) fn under(host: &str, domain: &str) -> bool {
-    host.strip_suffix(domain).is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    host.strip_suffix(domain)
+        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
 }
 
 /// Whether this host belongs to the resolver's fixed list.
@@ -52,7 +53,10 @@ fn decode_once(url: &str, host: &str) -> Option<Destination> {
         || (host == "statics.teams.cdn.office.net" && path.contains("/safelinks/"))
     {
         q("url")
-    } else if under(host, "urldefense.proofpoint.com") || under(host, "urldefense.com") || under(host, "urldefense.us") {
+    } else if under(host, "urldefense.proofpoint.com")
+        || under(host, "urldefense.com")
+        || under(host, "urldefense.us")
+    {
         if let Some(v3) = path.find("/v3/__") {
             // v3 puts the address in the path, `?` and all.
             let from = url.find("/v3/__").unwrap_or(v3) + "/v3/__".len();
@@ -69,7 +73,9 @@ fn decode_once(url: &str, host: &str) -> Option<Destination> {
     } else if under(host, "clicktime.symantec.com") {
         q("u")
     } else if under(host, "protection.sophos.com") {
-        q("u").and_then(|u| base64(&u)).and_then(|b| String::from_utf8(b).ok())
+        q("u")
+            .and_then(|u| base64(&u))
+            .and_then(|b| String::from_utf8(b).ok())
     } else if host == "secure-web.cisco.com" {
         // /<token>/https%3A%2F%2Fsite%2Fpath
         path.splitn(3, '/').nth(2).map(percent_decode)
@@ -81,7 +87,12 @@ fn decode_once(url: &str, host: &str) -> Option<Destination> {
         q("url")
     } else if path == "/url" && google(host) {
         q("url").or_else(|| q("q"))
-    } else if path == "/l.php" && matches!(host, "l.facebook.com" | "lm.facebook.com" | "l.instagram.com") {
+    } else if path == "/l.php"
+        && matches!(
+            host,
+            "l.facebook.com" | "lm.facebook.com" | "l.instagram.com"
+        )
+    {
         q("u")
     } else if under(host, "linkedin.com") && (path == "/safety/go" || path == "/redir/redirect") {
         q("url")
@@ -96,20 +107,30 @@ fn web(url: &str, host_only: bool) -> Option<Destination> {
     let url: String = url.trim().chars().filter(|c| !c.is_control()).collect();
     strip_web_scheme(&url)?;
     let host = host_of(&url);
-    let ok = !host.is_empty() && !host.contains(|c: char| c.is_whitespace() || "/\\@?#%".contains(c));
-    ok.then_some(Destination { url, host, host_only })
+    let ok =
+        !host.is_empty() && !host.contains(|c: char| c.is_whitespace() || "/\\@?#%".contains(c));
+    ok.then_some(Destination {
+        url,
+        host,
+        host_only,
+    })
 }
 
 fn google(host: &str) -> bool {
     let host = host.strip_prefix("www.").unwrap_or(host);
     // google.com, google.de, google.co.uk, google.com.au
     host.strip_prefix("google.").is_some_and(|tld| {
-        tld.len() <= 6 && tld.split('.').all(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
+        tld.len() <= 6
+            && tld
+                .split('.')
+                .all(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_lowercase()))
     })
 }
 
 fn after_host(url: &str) -> &str {
-    let rest = strip_web_scheme(url).unwrap_or(url).trim_start_matches(['/', '\\']);
+    let rest = strip_web_scheme(url)
+        .unwrap_or(url)
+        .trim_start_matches(['/', '\\']);
     rest.find(['/', '?', '#']).map_or("", |i| &rest[i..])
 }
 
@@ -211,10 +232,22 @@ mod tests {
             Some("https://a.example/")
         );
         // Not theirs, or nothing usable inside.
-        assert_eq!(dest("https://safelinks.protection.outlook.com.evil.net/?url=https%3A%2F%2Fa.com"), None);
-        assert_eq!(dest("https://eur01.safelinks.protection.outlook.com/?data=1"), None);
-        assert_eq!(dest("https://eur01.safelinks.protection.outlook.com/?url=javascript%3Aalert(1)"), None);
-        assert_eq!(dest("https://eur01.safelinks.protection.outlook.com/?url=file%3A%2F%2F%2Fc%3A%2Fx"), None);
+        assert_eq!(
+            dest("https://safelinks.protection.outlook.com.evil.net/?url=https%3A%2F%2Fa.com"),
+            None
+        );
+        assert_eq!(
+            dest("https://eur01.safelinks.protection.outlook.com/?data=1"),
+            None
+        );
+        assert_eq!(
+            dest("https://eur01.safelinks.protection.outlook.com/?url=javascript%3Aalert(1)"),
+            None
+        );
+        assert_eq!(
+            dest("https://eur01.safelinks.protection.outlook.com/?url=file%3A%2F%2F%2Fc%3A%2Fx"),
+            None
+        );
     }
 
     #[test]
@@ -224,11 +257,13 @@ mod tests {
             Some("https://www.example.com/a-b/c?d=1")
         );
         assert_eq!(
-            dest("https://urldefense.proofpoint.com/v1/url?u=http://www.example.com/x&k=abc").as_deref(),
+            dest("https://urldefense.proofpoint.com/v1/url?u=http://www.example.com/x&k=abc")
+                .as_deref(),
             Some("http://www.example.com/x")
         );
         assert_eq!(
-            dest("https://urldefense.com/v3/__https://www.example.com/path?x=1__;!!abc!def$").as_deref(),
+            dest("https://urldefense.com/v3/__https://www.example.com/path?x=1__;!!abc!def$")
+                .as_deref(),
             Some("https://www.example.com/path?x=1")
         );
         // Two single replacements (#, +) and a folded slash.
@@ -238,36 +273,69 @@ mod tests {
         );
         // A run: `**B` is three characters ("###").
         assert_eq!(
-            dest("https://urldefense.com/v3/__https://example.com/a**Bz__;IyMj!!abc!def$").as_deref(),
+            dest("https://urldefense.com/v3/__https://example.com/a**Bz__;IyMj!!abc!def$")
+                .as_deref(),
             Some("https://example.com/a###z")
         );
         // Damaged: more stars than characters.
-        assert_eq!(dest("https://urldefense.com/v3/__https://example.com/a*b*c__;Iw!!abc$"), None);
+        assert_eq!(
+            dest("https://urldefense.com/v3/__https://example.com/a*b*c__;Iw!!abc$"),
+            None
+        );
         assert_eq!(dest("https://urldefense.com/v3/nonsense"), None);
     }
 
     #[test]
     fn others_that_say_where_they_go() {
         for (url, want) in [
-            ("https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fexample.com%2fx&c=E,1,abc", "https://example.com/x"),
-            ("https://clicktime.symantec.com/3Abc?u=https%3A%2F%2Fexample.com%2Fx", "https://example.com/x"),
-            ("https://eu-west-1.protection.sophos.com?d=example.com&u=aHR0cHM6Ly9leGFtcGxlLmNvbS94&i=1", "https://example.com/x"),
-            ("https://secure-web.cisco.com/1abcDEF-_/https%3A%2F%2Fexample.com%2Fx", "https://example.com/x"),
-            ("https://www.google.com/url?sa=t&url=https%3A%2F%2Fexample.com%2F&usg=1", "https://example.com/"),
-            ("https://www.google.co.uk/url?q=https://example.com/", "https://example.com/"),
-            ("https://slack-redir.net/link?url=https%3A%2F%2Fexample.com", "https://example.com"),
-            ("https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2F&h=1", "https://example.com/"),
+            (
+                "https://linkprotect.cudasvc.com/url?a=https%3a%2f%2fexample.com%2fx&c=E,1,abc",
+                "https://example.com/x",
+            ),
+            (
+                "https://clicktime.symantec.com/3Abc?u=https%3A%2F%2Fexample.com%2Fx",
+                "https://example.com/x",
+            ),
+            (
+                "https://eu-west-1.protection.sophos.com?d=example.com&u=aHR0cHM6Ly9leGFtcGxlLmNvbS94&i=1",
+                "https://example.com/x",
+            ),
+            (
+                "https://secure-web.cisco.com/1abcDEF-_/https%3A%2F%2Fexample.com%2Fx",
+                "https://example.com/x",
+            ),
+            (
+                "https://www.google.com/url?sa=t&url=https%3A%2F%2Fexample.com%2F&usg=1",
+                "https://example.com/",
+            ),
+            (
+                "https://www.google.co.uk/url?q=https://example.com/",
+                "https://example.com/",
+            ),
+            (
+                "https://slack-redir.net/link?url=https%3A%2F%2Fexample.com",
+                "https://example.com",
+            ),
+            (
+                "https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2F&h=1",
+                "https://example.com/",
+            ),
         ] {
             assert_eq!(dest(url).as_deref(), Some(want), "{url}");
         }
-        for plain in ["https://www.google.com/search?q=https://x.com", "https://github.com/?url=https://x.com", "https://google.evil.com/url?q=https://x.com"] {
+        for plain in [
+            "https://www.google.com/search?q=https://x.com",
+            "https://github.com/?url=https://x.com",
+            "https://google.evil.com/url?q=https://x.com",
+        ] {
             assert_eq!(dest(plain), None, "{plain}");
         }
     }
 
     #[test]
     fn mimecast_names_only_the_site() {
-        let url = "https://url.uk.m.mimecastprotect.com/s/JLznCqly3cJLE7qU?domain=click.example.co.uk";
+        let url =
+            "https://url.uk.m.mimecastprotect.com/s/JLznCqly3cJLE7qU?domain=click.example.co.uk";
         let d = decode(url, &host_of(url)).unwrap();
         assert!(d.host_only);
         assert_eq!(d.host, "click.example.co.uk");
