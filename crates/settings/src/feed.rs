@@ -92,7 +92,7 @@ impl UpdateSource for Feed {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use browser_picker_core::store::TestDir;
     use std::io::{BufRead, BufReader};
@@ -101,13 +101,13 @@ mod tests {
     use velopack::locator::VelopackLocatorConfig;
     use velopack::{UpdateCheck, UpdateManager};
 
-    const PACKAGE: &[u8] = b"not really a package";
-    const SHA1: &str = "d447ff8899d7c133dfc844e393eb468b65cc54e8";
-    const SHA256: &str = "ad25bc0f144b930b9468833a0c80eaf41212e76ec10e170d7a7e16b6acff4078";
-    const NAME: &str = "BrowserPicker-9.0.0-full.nupkg";
+    pub(crate) const PACKAGE: &[u8] = b"not really a package";
+    pub(crate) const SHA1: &str = "d447ff8899d7c133dfc844e393eb468b65cc54e8";
+    pub(crate) const SHA256: &str = "ad25bc0f144b930b9468833a0c80eaf41212e76ec10e170d7a7e16b6acff4078";
+    pub(crate) const NAME: &str = "BrowserPicker-9.0.0-full.nupkg";
 
     /// A local feed that keeps every request, line by line.
-    fn serve(sha1: &str, sha256: &str) -> (String, Arc<Mutex<Vec<Vec<String>>>>) {
+    pub(crate) fn serve(sha1: &str, sha256: &str) -> (String, Arc<Mutex<Vec<Vec<String>>>>) {
         let feed = format!(
             r#"{{"Assets":[{{"PackageId":"BrowserPicker","Version":"9.0.0","Type":"Full","FileName":"{NAME}","SHA1":"{sha1}","SHA256":"{sha256}","Size":{}}}]}}"#,
             PACKAGE.len()
@@ -135,7 +135,7 @@ mod tests {
     }
 
     /// Velopack's own manager over a pretend install of 0.2.0.
-    fn installed(dir: &TestDir, base: &str) -> UpdateManager {
+    pub(crate) fn installed(dir: &TestDir, base: &str) -> UpdateManager {
         dir.file("current/sq.version", r#"<?xml version="1.0" encoding="utf-8"?><package><metadata><id>BrowserPicker</id><version>0.2.0</version><channel>win</channel><mainExe>browser_picker.exe</mainExe></metadata></package>"#);
         dir.file("Update.exe", "");
         dir.file("packages/x", "");

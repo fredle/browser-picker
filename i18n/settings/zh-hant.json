@@ -20,6 +20,7 @@
   "open_settings": "開啟 Windows 設定",
   "older_windows": "沒有「設定預設值」按鈕（舊版 Windows）？請向下捲動到 HTTP 和 HTTPS，分別選擇 Browser Picker。",
   "update_failed": "無法安裝更新：{err}",
+  "update_not_trusted": "此更新沒有 Highbough 的簽章，因此未安裝。",
   "update_available": "Browser Picker {version} 已推出",
   "updating": "正在更新…",
   "update_restart": "更新並重新啟動",

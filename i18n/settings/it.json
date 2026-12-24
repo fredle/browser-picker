@@ -20,6 +20,7 @@
   "open_settings": "Apri impostazioni di Windows",
   "older_windows": "Nessun pulsante Imposta come predefinito (Windows meno recente)? Scorri fino a HTTP e HTTPS e scegli Browser Picker per ciascuno.",
   "update_failed": "Impossibile installare l’aggiornamento: {err}",
+  "update_not_trusted": "Questo aggiornamento non è firmato da Highbough, quindi non è stato installato.",
   "update_available": "Browser Picker {version} è disponibile",
   "updating": "Aggiornamento…",
   "update_restart": "Aggiorna e riavvia",

@@ -20,6 +20,7 @@ mod model;
 mod rate;
 mod system;
 mod theme;
+mod trust;
 mod ui;
 mod updates;
 

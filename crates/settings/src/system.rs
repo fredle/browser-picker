@@ -2,7 +2,7 @@
 //! registration, other programs, dialogs and the update feed. Behind a trait
 //! so UI tests can stand in for it.
 
-use crate::updates::{self, Checked, Update};
+use crate::updates::{self, Checked, InstallError, Update};
 use browser_picker_core::default_browser::{self as db, Status};
 use browser_picker_core::launch::{self, HANDLER_EXE, sibling};
 use browser_picker_core::registration;
@@ -39,7 +39,7 @@ pub trait System: Send + Sync {
     fn open_store(&self, url: &str);
     fn version(&self) -> String;
     fn check_update(&self) -> Checked;
-    fn install_update(&self, update: &Update) -> Result<(), String>;
+    fn install_update(&self, update: &Update) -> Result<(), InstallError>;
 }
 
 pub struct Windows;
@@ -83,7 +83,7 @@ impl System for Windows {
         updates::check()
     }
 
-    fn install_update(&self, update: &Update) -> Result<(), String> {
+    fn install_update(&self, update: &Update) -> Result<(), InstallError> {
         updates::install(update)
     }
 }

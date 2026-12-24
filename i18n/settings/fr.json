@@ -20,6 +20,7 @@
   "open_settings": "Ouvrir les paramètres Windows",
   "older_windows": "Pas de bouton Définir par défaut (Windows ancien) ? Descendez jusqu’à HTTP et HTTPS et choisissez Browser Picker pour chacun.",
   "update_failed": "Impossible d’installer la mise à jour : {err}",
+  "update_not_trusted": "Cette mise à jour n’est pas signée par Highbough, elle n’a donc pas été installée.",
   "update_available": "Browser Picker {version} est disponible",
   "updating": "Mise à jour…",
   "update_restart": "Mettre à jour et redémarrer",

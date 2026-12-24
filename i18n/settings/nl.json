@@ -20,6 +20,7 @@
   "open_settings": "Windows-instellingen openen",
   "older_windows": "Geen knop Standaard instellen (oudere Windows)? Scroll naar HTTP en HTTPS en kies voor elk Browser Picker.",
   "update_failed": "De update kon niet worden geïnstalleerd: {err}",
+  "update_not_trusted": "Deze update is niet door Highbough ondertekend en is daarom niet geïnstalleerd.",
   "update_available": "Browser Picker {version} is beschikbaar",
   "updating": "Bijwerken…",
   "update_restart": "Bijwerken en herstarten",

@@ -20,6 +20,7 @@
   "open_settings": "Открыть параметры Windows",
   "older_windows": "Нет кнопки «Установить по умолчанию» (старая Windows)? Прокрутите до HTTP и HTTPS и выберите Browser Picker для каждого.",
   "update_failed": "Не удалось установить обновление: {err}",
+  "update_not_trusted": "Это обновление не подписано Highbough, поэтому оно не установлено.",
   "update_available": "Доступна версия Browser Picker {version}",
   "updating": "Обновление…",
   "update_restart": "Обновить и перезапустить",

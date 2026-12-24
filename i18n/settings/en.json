@@ -20,6 +20,7 @@
   "open_settings": "Open Windows settings",
   "older_windows": "No Set default button (older Windows)? Scroll down to HTTP and HTTPS and choose Browser Picker for each.",
   "update_failed": "Couldn't install the update: {err}",
+  "update_not_trusted": "This update isn't signed by Highbough, so it wasn't installed.",
   "update_available": "Browser Picker {version} is available",
   "updating": "Updating…",
   "update_restart": "Update & restart",

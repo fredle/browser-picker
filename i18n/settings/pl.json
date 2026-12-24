@@ -20,6 +20,7 @@
   "open_settings": "Otwórz ustawienia systemu Windows",
   "older_windows": "Brak przycisku Ustaw jako domyślną (starszy Windows)? Przewiń do HTTP i HTTPS i dla każdego wybierz Browser Picker.",
   "update_failed": "Nie można zainstalować aktualizacji: {err}",
+  "update_not_trusted": "Ta aktualizacja nie jest podpisana przez Highbough, więc nie została zainstalowana.",
   "update_available": "Dostępna jest wersja {version} programu Browser Picker",
   "updating": "Aktualizowanie…",
   "update_restart": "Zaktualizuj i uruchom ponownie",

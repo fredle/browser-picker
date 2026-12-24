@@ -16,7 +16,7 @@ use crate::instance::Instance;
 use crate::model::data::{Data, FindRoots};
 use crate::rate::RatePrompt;
 use crate::system::{Registration, System};
-use crate::updates::{self, Checked, Update};
+use crate::updates::{self, Checked, InstallError, Update};
 use crate::{avatar, theme};
 use browser_picker_core::browsers::Choice;
 use browser_picker_core::default_browser::Status;
@@ -74,8 +74,8 @@ enum Updates {
     UpToDate,
     Failed,
     Found(Update),
-    Installing(Update, Receiver<Result<(), String>>),
-    InstallFailed(Update, String),
+    Installing(Update, Receiver<Result<(), InstallError>>),
+    InstallFailed(Update, InstallError),
 }
 
 pub struct App {
@@ -350,7 +350,7 @@ impl App {
                 // About to be replaced.
                 Ok(Ok(())) => return,
                 Ok(Err(e)) => Updates::InstallFailed(update.clone(), e),
-                Err(e) => Updates::InstallFailed(update.clone(), e.to_string()),
+                Err(e) => Updates::InstallFailed(update.clone(), InstallError::Failed(e.to_string())),
             },
             _ => return,
         };
@@ -452,7 +452,11 @@ impl App {
         let p = theme::palette(ui.ctx());
         widgets::banner(ui, if error.is_some() { p.error } else { p.accent }, |ui| {
             if let Some(e) = &error {
-                ui.label(egui::RichText::new(fill(t.update_failed, &[("err", e)])).color(p.error));
+                let text = match e {
+                    InstallError::NotTrusted => t.update_not_trusted.to_owned(),
+                    InstallError::Failed(e) => fill(t.update_failed, &[("err", e)]),
+                };
+                ui.label(egui::RichText::new(text).color(p.error));
             }
             ui.horizontal_wrapped(|ui| {
                 ui.label(fill(t.update_available, &[("version", &update.version)]));

@@ -20,6 +20,7 @@
   "open_settings": "Windows-Einstellungen öffnen",
   "older_windows": "Keine Schaltfläche „Als Standard festlegen“ (älteres Windows)? Scrollen Sie zu HTTP und HTTPS und wählen Sie jeweils Browser Picker.",
   "update_failed": "Update konnte nicht installiert werden: {err}",
+  "update_not_trusted": "Dieses Update ist nicht von Highbough signiert und wurde deshalb nicht installiert.",
   "update_available": "Browser Picker {version} ist verfügbar",
   "updating": "Wird aktualisiert…",
   "update_restart": "Aktualisieren & neu starten",

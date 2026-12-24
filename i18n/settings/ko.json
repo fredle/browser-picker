@@ -20,6 +20,7 @@
   "open_settings": "Windows 설정 열기",
   "older_windows": "기본값으로 설정 버튼이 없나요(이전 Windows)? 아래로 스크롤해 HTTP와 HTTPS를 찾아 각각 Browser Picker를 선택하세요.",
   "update_failed": "업데이트를 설치하지 못했어요: {err}",
+  "update_not_trusted": "이 업데이트는 Highbough의 서명이 없어 설치하지 않았어요.",
   "update_available": "Browser Picker {version}을(를) 사용할 수 있어요",
   "updating": "업데이트하는 중…",
   "update_restart": "업데이트 후 다시 시작",

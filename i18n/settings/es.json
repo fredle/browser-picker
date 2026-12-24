@@ -20,6 +20,7 @@
   "open_settings": "Abrir configuración de Windows",
   "older_windows": "¿No ve el botón Establecer como predeterminado (Windows antiguo)? Desplácese hasta HTTP y HTTPS y elija Browser Picker en cada uno.",
   "update_failed": "No se pudo instalar la actualización: {err}",
+  "update_not_trusted": "Esta actualización no está firmada por Highbough, así que no se ha instalado.",
   "update_available": "Browser Picker {version} está disponible",
   "updating": "Actualizando…",
   "update_restart": "Actualizar y reiniciar",

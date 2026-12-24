@@ -20,6 +20,7 @@
   "open_settings": "Windows ayarlarını aç",
   "older_windows": "Varsayılanı belirle düğmesi yok (eski Windows)? HTTP ve HTTPS bölümüne inin ve her biri için Browser Picker'ı seçin.",
   "update_failed": "Güncelleme yüklenemedi: {err}",
+  "update_not_trusted": "Bu güncelleme Highbough tarafından imzalanmadığı için yüklenmedi.",
   "update_available": "Browser Picker {version} sürümü hazır",
   "updating": "Güncelleniyor…",
   "update_restart": "Güncelle ve yeniden başlat",

@@ -5,7 +5,7 @@ use super::{App, Options, Page, Tab};
 use crate::instance::Instance;
 use crate::model::data::FindRoots;
 use crate::system::{Registration, System};
-use crate::updates::{Checked, Update};
+use crate::updates::{Checked, InstallError, Update};
 use browser_picker_core::browsers::Roots;
 use browser_picker_core::default_browser::Status;
 use browser_picker_core::lang::Lang;
@@ -82,9 +82,12 @@ impl System for Fake {
             None => Checked::UpToDate,
         }
     }
-    fn install_update(&self, _: &Update) -> Result<(), String> {
+    fn install_update(&self, _: &Update) -> Result<(), InstallError> {
         self.call("install");
-        Err("no network".into())
+        match self.called().len() {
+            1 | 2 => Err(InstallError::Failed("no network".into())),
+            _ => Err(InstallError::NotTrusted),
+        }
     }
 }
 
@@ -382,6 +385,8 @@ fn general_protected_links_and_updates() {
     click(&mut h, "Try again");
     wait(&mut h, "Couldn't install the update: no network");
     assert_eq!(fake.called(), ["install", "install"]);
+    click(&mut h, "Try again");
+    wait(&mut h, "This update isn't signed by Highbough, so it wasn't installed.");
     click(&mut h, "Dismiss");
     assert!(!sees(&h, "0.3.0 is available"));
 

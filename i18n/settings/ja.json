@@ -20,6 +20,7 @@
   "open_settings": "Windows の設定を開く",
   "older_windows": "「既定値に設定」ボタンがない場合（古い Windows）は、下へスクロールして HTTP と HTTPS を探し、それぞれ Browser Picker を選んでください。",
   "update_failed": "更新をインストールできませんでした: {err}",
+  "update_not_trusted": "この更新は Highbough の署名がないため、インストールしませんでした。",
   "update_available": "Browser Picker {version} を利用できます",
   "updating": "更新しています…",
   "update_restart": "更新して再起動",

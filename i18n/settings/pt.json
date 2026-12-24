@@ -20,6 +20,7 @@
   "open_settings": "Abrir configurações do Windows",
   "older_windows": "Sem o botão Definir padrão (Windows mais antigo)? Role até HTTP e HTTPS e escolha o Browser Picker em cada um.",
   "update_failed": "Não foi possível instalar a atualização: {err}",
+  "update_not_trusted": "Esta atualização não está assinada pela Highbough, por isso não foi instalada.",
   "update_available": "O Browser Picker {version} está disponível",
   "updating": "Atualizando…",
   "update_restart": "Atualizar e reiniciar",

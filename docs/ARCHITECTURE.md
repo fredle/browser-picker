@@ -142,6 +142,7 @@ Arguments: none, `--first-run` (straight after install), `--rule <url>` (the Rul
 | `system.rs` | Everything that reaches outside the data: registration, other programs, the file dialog, updates. Faked in tests. |
 | `instance.rs` | One window: a second start hands over its `--rule` and ends. Named after the data folder. |
 | `updates.rs` | The only place updates are applied. `VelopackApp` runs with auto-apply off. |
+| `trust.rs` | Refuses a downloaded package that is not signed by us. |
 | `feed.rs` | Velopack's `UpdateSource`: fetches `releases.<channel>.json` and packages. |
 
 - Nothing is read while drawing. `Data` loads once, again when the window gets focus, and after each change.
@@ -155,6 +156,25 @@ Arguments: none, `--first-run` (straight after install), `--rule <url>` (the Rul
 - After an update Velopack restarts `browser_picker.exe` with no arguments, which opens the settings app again.
 - wgpu is limited to DX12 (AMD's OpenGL driver crashed at start) and the low-power adapter; accesskit is on.
 - `BROWSER_PICKER_THEME=dark|light` overrides Windows' theme, for test runs.
+
+## An update must be signed by us
+
+The hashes in the feed come from the same bucket as the packages, so `updates::install` checks the package itself after
+velopack has downloaded it and before anything from it is used (`trust::check`):
+
+- Every program in it (by name or by content) is extracted to a private temp folder and must pass `WinVerifyTrust`, have
+  a timestamp, and be signed with our publisher EKU (`1.3.6.1.4.1.311.97.228...`) by the organisation `FBL Consulting Ltd`.
+  Trusted Signing changes certificates every few days: never pin a thumbprint. **A new identity validation in Azure would
+  change that EKU**: ship a release that accepts both before signing with the new one.
+- Id `BrowserPicker`, the offered version, newer than the running one, both programs present and carrying that version in
+  their resources (the manifest is not signed).
+- No entry that writes outside the app folder or redirects what it loads (`..`, symlinks, `.local`, `.manifest`).
+- Revocation is checked; if it cannot be asked, the file is judged without it, so being offline never blocks a good update.
+- The package stays open, unwritable, until the updater has been started. A refused one is deleted, and nothing else changes.
+- Velopack's downloader copies the package's `Squirrel.exe` over `Update.exe`, so it is given a stand-in path; the checked
+  one is copied into place. Deltas are not used: the patcher would read downloads nobody has checked.
+
+Never turn auto-apply on, in either program: it would apply a waiting package without any of this.
 
 ## Velopack
 
