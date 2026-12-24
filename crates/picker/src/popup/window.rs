@@ -421,6 +421,7 @@ impl<'a> Shell<'a> {
             let Ok(mut app) = self.app.try_borrow_mut() else { return };
             let was = std::mem::replace(&mut app.active, active);
             if active {
+                app.keyboard.begin(keys_down());
                 app.took_back = false;
                 back = std::mem::take(&mut app.aside);
             } else {
@@ -1067,7 +1068,7 @@ impl<'a> Shell<'a> {
             _ if self.app.try_borrow_mut().map_or(true, |a| a.closing) => return None,
             WM_KEYDOWN => self.key(w.0 as u16, l),
             WM_KEYUP => {
-                self.app.borrow_mut().keyboard.up((l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
+                self.app.borrow_mut().keyboard.up(w.0 as u16, (l.0 >> 16) as u8, l.0 & (1 << 24) != 0);
             }
             WM_MOUSEMOVE => self.hover(x, y),
             WM_MOUSELEAVE => {
@@ -1177,6 +1178,25 @@ fn start(opener: &browsers::Opener, link: &Link) -> Result<(), LaunchError> {
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
     launch::launch(opener, link)
+}
+
+/// The keys that are really down now. Windows can also believe in keys that
+/// came up while a hanging program had the keyboard; it is put right, or a
+/// Ctrl let go long ago would turn every key into a shortcut.
+fn keys_down() -> Vec<u16> {
+    let held: Vec<u16> = (1..=254u16).filter(|vk| unsafe { GetAsyncKeyState(*vk as i32) } < 0).collect();
+    let mut believed = [0u8; 256];
+    unsafe {
+        if GetKeyboardState(&mut believed).is_ok() {
+            for (vk, state) in believed.iter_mut().enumerate() {
+                if !held.contains(&(vk as u16)) {
+                    *state &= 0x7f; // the low bit is Num Lock and the like
+                }
+            }
+            let _ = SetKeyboardState(&believed);
+        }
+    }
+    held
 }
 
 fn work_area(monitor: HMONITOR) -> Rect {
