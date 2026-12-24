@@ -132,6 +132,13 @@ struct App {
     counted: bool,
 
     closing: bool,
+    /// This link could not be opened. Windows may put a message of its own in
+    /// front, so losing the front is no longer a wish to cancel.
+    failed: bool,
+    /// A browser is being started. Windows can show a message about a broken one
+    /// from inside that call and pass us messages meanwhile: nothing may close
+    /// the popup or start another before we know how it went.
+    launching: bool,
     active: bool,
     /// Losing the front does not close the window before this.
     settle: Instant,
@@ -236,6 +243,8 @@ impl<'a> Shell<'a> {
                 made: Vec::new(),
                 counted: false,
                 closing: false,
+            launching: false,
+            failed: matches!(request.why, Ask::LaunchFailed { .. }),
                 active: false,
                 settle: now,
                 took_back: false,
@@ -430,7 +439,7 @@ impl<'a> Shell<'a> {
                 back = std::mem::take(&mut app.aside);
             } else {
                 app.keyboard.forget();
-                if was && !app.closing && !app.aside {
+                if was && !app.closing && !app.aside && !app.failed && !app.launching {
                     if Instant::now() >= app.settle {
                         post(hwnd, CLOSE_ALL, 0);
                     } else if !std::mem::replace(&mut app.took_back, true) {
@@ -454,6 +463,9 @@ impl<'a> Shell<'a> {
     // ── Acting ────────────────────────────────────────────────────────────
 
     fn act(&self, action: Action) {
+        if self.app.borrow().launching {
+            return;
+        }
         match action {
             Action::None => {}
             Action::Redraw => {
@@ -476,7 +488,7 @@ impl<'a> Shell<'a> {
             let opener = app.model.catalog().and_then(|c| c.opener(&target));
             (app.model.link.clone(), target, opener, r.choice.exe.clone(), r.choice.label())
         };
-        match opener.ok_or(LaunchError::NotFound(exe)).and_then(|o| start(&o, &link)) {
+        match opener.ok_or(LaunchError::NotFound(exe)).and_then(|o| self.launch(&o, &link)) {
             Ok(()) => self.opened(target),
             Err(e) => {
                 self.app.borrow_mut().model.open_failed(name, e);
@@ -484,6 +496,16 @@ impl<'a> Shell<'a> {
                 self.announce();
             }
         }
+    }
+
+    /// The only way a link is opened from the popup.
+    fn launch(&self, opener: &browsers::Opener, link: &Link) -> Result<(), LaunchError> {
+        self.app.borrow_mut().launching = true;
+        let result = start(opener, link);
+        let mut app = self.app.borrow_mut();
+        app.launching = false;
+        app.failed = result.is_err();
+        result
     }
 
     /// The browser is starting. Get out of its way first, then keep books.
@@ -538,7 +560,7 @@ impl<'a> Shell<'a> {
             let why = match decide_with(&link, &rules, self.store, self.roots) {
                 Decision::Ask(why) => why,
                 Decision::Open { opener, by } if self.app.borrow().made.contains(&by.rule) => {
-                    match start(&opener, &link) {
+                    match self.launch(&opener, &link) {
                         Ok(()) => continue,
                         Err(error) => Ask::LaunchFailed { rule: by.rule, error },
                     }
@@ -548,6 +570,7 @@ impl<'a> Shell<'a> {
             let mut app = self.app.borrow_mut();
             let now = Instant::now();
             let more = app.queue.len();
+            app.failed = matches!(why, Ask::LaunchFailed { .. });
             let App { model, last_used, .. } = &mut *app;
             model.next(link, why, rules, last_used.as_ref());
             model.more = more;
@@ -701,7 +724,7 @@ impl<'a> Shell<'a> {
             let link = self.app.borrow().model.link.clone();
             let why = match decide_with(&link, &self.store.rules().value, self.store, self.roots) {
                 Decision::Ask(why) => why,
-                Decision::Open { opener, by } => match start(&opener, &link) {
+                Decision::Open { opener, by } => match self.launch(&opener, &link) {
                     Ok(()) => return self.next(),
                     Err(error) => Ask::LaunchFailed { rule: by.rule, error },
                 },
@@ -1106,6 +1129,7 @@ impl<'a> Shell<'a> {
                 self.app.borrow_mut().work = work;
                 self.arrange();
             }
+            WM_CLOSE | CLOSE_ALL if self.app.borrow().launching => {}
             WM_CLOSE | CLOSE_ALL => {
                 self.app.borrow_mut().queue.clear();
                 self.next();
