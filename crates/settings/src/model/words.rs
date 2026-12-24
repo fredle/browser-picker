@@ -34,7 +34,7 @@ pub fn target(t: &Texts, catalog: &Catalog, choices: &[Choice], target: &Target)
     let browser = found
         .map(|c| c.browser_name.clone())
         .or_else(|| catalog.browsers.iter().find(|b| b.id == target.browser).map(|b| b.name.clone()))
-        .or_else(|| browsers::name_of(&target.browser).map(str::to_owned));
+        .or_else(|| browsers::known_name(&target.browser).map(str::to_owned));
     let custom = target.browser == CUSTOM;
     let name = match (&target.dir, found) {
         _ if custom => target.dir.clone().unwrap_or_else(|| t.custom_browser.into()),
